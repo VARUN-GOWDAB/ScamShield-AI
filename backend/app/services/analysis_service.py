@@ -139,10 +139,6 @@ def _mock_output() -> dict[str, Any]:
 
 
 def _create_openai_client() -> OpenAI:
-    if not config.OPENAI_API_KEY:
-        raise AnalysisConfigurationError(
-            "AI_PROVIDER is openai, but OPENAI_API_KEY is not configured."
-        )
     return OpenAI(
         api_key=config.OPENAI_API_KEY,
         timeout=REQUEST_TIMEOUT_SECONDS,
@@ -162,10 +158,9 @@ def _validate_quotes(result: ScamAnalysis, content: str) -> None:
 def _analyze_with_openai(
     evidence_type: str, content: str, execution: AnalysisExecution
 ) -> ScamAnalysis:
-    if not execution.configured_model:
-        raise AnalysisConfigurationError(
-            "AI_PROVIDER is openai, but OPENAI_MODEL is not configured."
-        )
+    issue = config.provider_configuration_issue(execution.provider, execution.configured_model)
+    if issue:
+        raise AnalysisConfigurationError(issue)
     try:
         client = _create_openai_client()
         response = client.responses.create(

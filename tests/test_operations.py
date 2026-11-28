@@ -22,7 +22,16 @@ def test_readiness_checks_the_database(client):
     response = client.get("/health/ready")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "ok"}
+    assert response.json() == {
+        "status": "ok",
+        "database": "ok",
+        "evidence_storage": "ok",
+        "report_storage": "ok",
+        "provider": "mock",
+        "provider_configuration": "ok",
+        "external_provider": "not_required",
+        "issues": {},
+    }
 
 
 def test_security_headers_are_present(client):

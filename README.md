@@ -82,9 +82,8 @@ Run these commands in PowerShell from the project root:
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-Copy-Item .env.example .env
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Start the API and the workstation in two terminals:
@@ -99,6 +98,8 @@ Or start both with:
 ```powershell
 .\scripts\start.ps1
 ```
+
+The launcher waits for API readiness before starting Streamlit. It uses the existing virtual environment and preserves configuration files. Keep its terminal open and press Ctrl+C to stop both processes. See [HOW_TO_RUN.md](HOW_TO_RUN.md) for port overrides and troubleshooting.
 
 - Workstation: `http://127.0.0.1:8501`
 - API docs: `http://127.0.0.1:8000/docs`
@@ -200,7 +201,11 @@ Other case routes:
 
 A missing case, report record, or report file returns `404 Not Found`. A modified, empty, or truncated PDF returns `409 Conflict` with a report-integrity error and no PDF bytes. Missing or malformed recorded digest metadata also returns `409 Conflict`, with a distinct `REPORT_INTEGRITY_UNAVAILABLE` code. These checks record `REPORT_INTEGRITY_VERIFIED`, `REPORT_INTEGRITY_FAILED`, or `REPORT_INTEGRITY_UNAVAILABLE` in the case event history.
 
-`GET /health` reports that the process is up. `GET /health/ready` also checks that SQLite accepts a query.
+`GET /health` is a lightweight liveness check and returns `{"status":"ok"}`. `GET /health/ready` returns HTTP `200` with `status: "ok"`, or `503` with `status: "not_ready"` and an `issues` map of affected components and recovery guidance. Both endpoints remain unauthenticated. Their responses omit filesystem paths, credentials, and raw errors.
+
+Readiness opens the existing SQLite file, checks the case, event, report, and analysis-attempt tables and required columns, and rolls back a database write. It tests the database parent and report directory with unique temporary files that are deleted after the probe. The `database` field is `ok`, `schema_incomplete`, or `unavailable`. The `evidence_storage` and `report_storage` fields are `ok` or `unavailable`. `provider_configuration` is `ok` or `invalid`, and `external_provider` is `not_required` in mock mode and `not_checked` otherwise. Readiness makes no external requests. A competing SQLite writer may briefly make readiness return `503`.
+
+Startup initializes the configured database and applies supported migrations. Database initialization or schema validation failure stops startup. Report-directory and provider configuration errors keep the API available for diagnostics and safe reads, with readiness returning `503`. Runtime operations do not recreate a missing database. Evidence and its attempt must be persisted before the AI provider is invoked. The workstation gates new submissions on readiness, while direct API operations enforce their own dependencies. A readiness check describes the moment it ran.
 
 When `SCAMSHIELD_API_KEY` is set, send it on every `/api/v1` request:
 

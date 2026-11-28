@@ -1,7 +1,9 @@
 """FastAPI application entry point."""
 
 import logging
+import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, Request
@@ -26,11 +28,25 @@ def configure_logging() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    initialize_database()
+    try:
+        initialize_database()
+    except (OSError, sqlite3.Error):
+        raise RuntimeError(
+            "Database startup failed. Check DATABASE_PATH, directory permissions, "
+            "and the intended SQLite database schema before restarting."
+        ) from None
+    try:
+        Path(config.REPORTS_DIR).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        logger.warning("Report directory initialization failed. Check REPORTS_DIR and permissions.")
+    provider = config.AI_PROVIDER.strip().lower()
+    issue = config.provider_configuration_issue(provider, config.OPENAI_MODEL)
+    if issue:
+        logger.warning("AI provider configuration is incomplete. %s", issue)
     logger.info(
         "ScamShield AI %s started provider=%s",
         config.APP_VERSION,
-        config.AI_PROVIDER,
+        provider if provider in {"mock", "openai"} else "unconfigured",
     )
     yield
 
@@ -75,6 +91,17 @@ def create_app() -> FastAPI:
             response.status_code,
         )
         return response
+
+    @application.exception_handler(sqlite3.Error)
+    async def database_unavailable(_: Request, exc: sqlite3.Error) -> JSONResponse:
+        logger.warning("Investigation storage operation failed (%s)", type(exc).__name__)
+        return JSONResponse(
+            status_code=503,
+            content={"detail": {
+                "message": "Investigation storage is unavailable. Check database access and retry.",
+                "code": "DATABASE_UNAVAILABLE",
+            }},
+        )
 
     @application.exception_handler(Exception)
     async def unhandled_exception(_: Request, exc: Exception) -> JSONResponse:

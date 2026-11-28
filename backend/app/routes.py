@@ -10,7 +10,6 @@ from fastapi.responses import Response
 from fastapi.security import APIKeyHeader
 
 from backend.app import config
-from backend.app.database import database_is_ready
 from backend.app.schemas import (
     AnalyzeRequest,
     CaseAnalysisResponse,
@@ -23,7 +22,7 @@ from backend.app.schemas import (
     ReanalyzeRequest,
     ReportResponse,
 )
-from backend.app.services import analysis_service, case_service, report_service
+from backend.app.services import analysis_service, case_service, readiness_service, report_service
 from backend.app.services.forensic_service import get_utc_timestamp
 
 logger = logging.getLogger("scamshield.api")
@@ -90,7 +89,17 @@ def _run_analysis(
     """Execute one provider attempt without keeping a SQLite transaction open."""
     case_id = case["case_id"]
     execution = analysis_service.prepare_execution()
-    attempt_id = case_service.start_analysis(case_id, execution, get_utc_timestamp(), trigger)
+    try:
+        attempt_id = case_service.start_analysis(case_id, execution, get_utc_timestamp(), trigger)
+    except sqlite3.Error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "message": "The analysis attempt could not be saved. Check database access and retry.",
+                "case_id": case_id,
+                "code": "DATABASE_UNAVAILABLE",
+            },
+        ) from None
     started = monotonic_ns()
     result = None
     failure = None
@@ -156,15 +165,18 @@ def health_check() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-@router.get("/health/ready", response_model=ReadyResponse, tags=["health"])
-def readiness_check() -> ReadyResponse:
-    """Report whether the API can read and write its database."""
-    if not database_is_ready():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database is unavailable.",
-        )
-    return ReadyResponse(status="ok", database="ok")
+@router.get(
+    "/health/ready",
+    response_model=ReadyResponse,
+    responses={503: {"model": ReadyResponse}},
+    tags=["health"],
+)
+def readiness_check(response: Response) -> ReadyResponse:
+    """Report local operational readiness without contacting an AI provider."""
+    readiness = readiness_service.check_readiness()
+    if readiness.status != "ok":
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return readiness
 
 
 @router.post(
@@ -282,7 +294,16 @@ def get_case_event_history(case_id: str) -> list[EvidenceEventResponse]:
 )
 def create_case_report(case_id: str) -> ReportResponse:
     """Verify the case, render an advisory PDF, and store its digest."""
-    record = report_service.generate_case_report(case_id)
+    try:
+        record = report_service.generate_case_report(case_id)
+    except OSError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "message": "Report storage is unavailable. Check the report directory and retry.",
+                "code": "REPORT_STORAGE_UNAVAILABLE",
+            },
+        ) from None
     if record is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -344,8 +365,8 @@ def download_case_report(case_id: str, report_id: str) -> Response:
                 "report_id": report_id,
             },
         ) from error
-    except (OSError, sqlite3.Error) as error:
-        logger.exception(
+    except OSError:
+        logger.warning(
             "Report download storage failure case_id=%s report_id=%s",
             case_id,
             report_id,
@@ -353,7 +374,7 @@ def download_case_report(case_id: str, report_id: str) -> Response:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="The report could not be verified due to a storage error.",
-        ) from error
+        ) from None
 
     logger.info(
         "Report verified and downloaded case_id=%s report_id=%s", case_id, report_id

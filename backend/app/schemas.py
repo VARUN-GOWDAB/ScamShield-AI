@@ -155,3 +155,9 @@ class ReportResponse(BaseModel):
 class ReadyResponse(BaseModel):
     status: str
     database: str
+    evidence_storage: str
+    report_storage: str
+    provider: str
+    provider_configuration: str
+    external_provider: str
+    issues: dict[str, str]

@@ -41,7 +41,15 @@ class ScamShieldClient:
         return self._json("GET", "/health", timeout=5)
 
     def ready(self) -> dict[str, Any]:
-        return self._json("GET", "/health/ready", timeout=5)
+        response = self._send("GET", "/health/ready", timeout=2, accept_unready=True)
+        try:
+            payload = response.json()
+        except ValueError:
+            raise ApiError(response.status_code, "Unexpected readiness response.") from None
+        expected = "not_ready" if response.status_code == 503 else "ok"
+        if not isinstance(payload, dict) or payload.get("status") != expected:
+            raise ApiError(response.status_code, "Unexpected readiness response.")
+        return payload
 
     def analyze(self, evidence_type: str, content: str) -> dict[str, Any]:
         return self._json(
@@ -85,9 +93,14 @@ class ScamShieldClient:
         response = self._send(method, path, **kwargs)
         if not response.content:
             return None
-        return response.json()
+        try:
+            return response.json()
+        except ValueError:
+            raise ApiError(response.status_code, "Unexpected API response.") from None
 
-    def _send(self, method: str, path: str, **kwargs: Any) -> requests.Response:
+    def _send(
+        self, method: str, path: str, *, accept_unready: bool = False, **kwargs: Any
+    ) -> requests.Response:
         headers = dict(kwargs.pop("headers", {}) or {})
         if self.api_key:
             headers["X-API-Key"] = self.api_key
@@ -102,7 +115,7 @@ class ScamShieldClient:
             )
         except requests.RequestException as error:
             raise ApiError(0, "The API could not be reached.") from error
-        if response.status_code >= 400:
+        if response.status_code >= 400 and not (accept_unready and response.status_code == 503):
             message, case_id, code = _error_detail(response)
             raise ApiError(response.status_code, message, case_id, code)
         return response
@@ -114,8 +127,7 @@ def _error_detail(
     try:
         payload = response.json()
     except ValueError:
-        text = response.text.strip()
-        return text or f"The API returned HTTP {response.status_code}.", None, None
+        return f"The API returned HTTP {response.status_code}.", None, None
 
     detail = payload.get("detail") if isinstance(payload, dict) else payload
     if isinstance(detail, dict):

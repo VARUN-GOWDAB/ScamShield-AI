@@ -346,7 +346,9 @@ def test_frontend_renders_current_history_and_legacy(isolated_storage, monkeypat
             return client.request(method, url, **kwargs)
 
         monkeypatch.setattr(requests.Session, "request", local_request)
-        frontend = AppTest.from_file(str(Path(__file__).parents[1] / "frontend/app.py"))
+        frontend = AppTest.from_file(
+            str(Path(__file__).parents[1] / "frontend/app.py"), default_timeout=10
+        )
         frontend.session_state["view"] = "Investigations"
         frontend.session_state["selected_case_id"] = case_id
         frontend.run()

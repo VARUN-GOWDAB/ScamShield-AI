@@ -137,6 +137,9 @@ def clear_report_download_state(case_id: str, report_id: str | None = None) -> N
 
 
 def show_api_error(error: ApiError) -> None:
+    if error.status_code == 401:
+        st.error("API authentication failed. Check the API key in the sidebar.")
+        return
     if error.status_code == 409 and error.code == "REPORT_INTEGRITY_FAILED":
         st.error(
             "Report integrity verification failed. The stored PDF does not "
@@ -157,7 +160,19 @@ def show_api_error(error: ApiError) -> None:
             "The preserved evidence stays unchanged."
         )
         return
-    st.error(error.message)
+    if error.code in {"DATABASE_UNAVAILABLE", "REPORT_STORAGE_UNAVAILABLE"}:
+        st.error("Required storage is unavailable. Restore access and recheck API readiness.")
+    elif error.status_code >= 500:
+        message = {
+            502: "The AI provider returned an error. Retry the analysis later.",
+            503: "The API is unavailable for this operation. Check readiness and configuration.",
+            504: "The AI provider timed out. Retry the analysis later.",
+        }.get(error.status_code, "The API could not complete this operation. Check the API logs.")
+        if error.case_id and "The previous completed analysis was kept." in error.message:
+            message += " The previous completed analysis was kept."
+        st.error(message)
+    else:
+        st.error(error.message)
     if error.case_id:
         st.button(
             "Open preserved investigation",
@@ -167,7 +182,7 @@ def show_api_error(error: ApiError) -> None:
         )
 
 
-def sidebar() -> None:
+def sidebar() -> bool:
     st.sidebar.markdown('<div class="kicker">ScamShield AI</div>', unsafe_allow_html=True)
     st.sidebar.markdown("**Investigation workstation**")
     st.sidebar.caption("Advisory review of suspicious email, SMS, and advertisements.")
@@ -184,14 +199,38 @@ def sidebar() -> None:
         key="api_key",
         help="Leave this blank when the backend has no SCAMSHIELD_API_KEY.",
     )
+    st.sidebar.button("Recheck API readiness", key="recheck-readiness")
     try:
-        health = client_from_state().health()
-        if health.get("status") == "ok":
-            st.sidebar.success("API connected")
-        else:
-            st.sidebar.warning("API responded without an ok status.")
+        readiness = client_from_state().ready()
     except ApiError as error:
-        st.sidebar.error(error.message)
+        if error.status_code == 0:
+            st.sidebar.error("Backend unreachable. Check the API URL and start the backend.")
+        elif error.status_code == 401:
+            st.sidebar.error("API authentication failed. Check the API key.")
+        else:
+            st.sidebar.error("Unexpected API readiness response. Check the API URL and server logs.")
+        return False
+    if readiness["status"] == "not_ready":
+        st.sidebar.warning("Backend responding but not ready.")
+        if readiness.get("database") == "schema_incomplete":
+            st.sidebar.caption("Restart the API to apply database migrations.")
+        elif readiness.get("database") == "unavailable":
+            st.sidebar.caption("Check that the intended database exists and is writable.")
+        if readiness.get("evidence_storage") == "unavailable":
+            st.sidebar.caption("Restore write access to the evidence database directory.")
+        if readiness.get("report_storage") == "unavailable":
+            st.sidebar.caption("Restore a writable report directory.")
+        if readiness.get("provider_configuration") == "invalid":
+            st.sidebar.caption("Check AI_PROVIDER and, for OpenAI, the key and model. Restart the API.")
+        return False
+    if readiness.get("provider") == "mock":
+        st.sidebar.success("Backend ready in mock mode. No content assessment is performed.")
+        return True
+    if readiness.get("provider") == "openai":
+        st.sidebar.success("Backend ready. OpenAI is configured and live connectivity is unverified.")
+        return True
+    st.sidebar.error("Unexpected API provider status. Check the API URL and server version.")
+    return False
 
 
 def banner() -> None:
@@ -209,7 +248,7 @@ def banner() -> None:
     )
 
 
-def render_new_investigation() -> None:
+def render_new_investigation(backend_ready: bool) -> None:
     st.markdown('<div class="kicker">New investigation</div>', unsafe_allow_html=True)
     st.header("Preserve and analyze content")
     banner()
@@ -231,7 +270,7 @@ def render_new_investigation() -> None:
         placeholder="Paste the email, SMS, or advertisement exactly as received.",
     )
     st.caption(f"{len(content):,} / {CONTENT_LIMIT:,} characters")
-    if st.button("Preserve and analyze", type="primary"):
+    if st.button("Preserve and analyze", type="primary", disabled=not backend_ready) and backend_ready:
         stripped = content.strip()
         if not stripped:
             st.warning("Enter the evidence text before submitting.")
@@ -379,9 +418,12 @@ def render_analysis_provenance(case: dict) -> None:
                 current = attempt["attempt_id"] == case.get("analysis_attempt_id")
                 label = " · Produces current result" if current else ""
                 failure = f" · {attempt['error_code']}" if attempt.get("error_code") else ""
+                status = attempt["status"]
+                if status == "RUNNING":
+                    status = "RUNNING (no recorded completion)"
                 st.text(
                     f"{attempt['started_at']} · {attempt['provider']} · "
-                    f"{attempt['trigger']} · {attempt['status']}{failure}{label}\n"
+                    f"{attempt['trigger']} · {status}{failure}{label}\n"
                     f"{attempt['attempt_id']}"
                 )
 
@@ -597,10 +639,10 @@ def main() -> None:
     st.session_state.setdefault("selected_case_id", None)
     st.session_state.setdefault("draft_content", "")
     inject_styles()
-    sidebar()
+    backend_ready = sidebar()
     view = st.session_state.view
     if view == "New investigation":
-        render_new_investigation()
+        render_new_investigation(backend_ready)
     elif view == "Investigations":
         render_investigations()
     else:

@@ -17,21 +17,20 @@ From the project root:
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-Copy-Item .env.example .env
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .\scripts\start.ps1
 ```
 
-The script creates `.env` from `.env.example` when `.env` is missing, then starts both processes.
+The script uses the existing project virtual environment and leaves environment files and packages alone. With no `.env`, the application uses its defaults and any settings supplied in the shell. The script starts the API, waits for `/health/ready`, then starts Streamlit with the matching API URL. Keep the launcher terminal open and press Ctrl+C there to stop both processes.
 
 - Workstation: http://127.0.0.1:8501
 - API docs: http://127.0.0.1:8000/docs
 - Readiness: http://127.0.0.1:8000/health/ready
 
-If port 8000 or 8501 is already in use, the script stops and tells you. Close the old window, or stop that process, and run it again.
+If a port is occupied, choose different ports with `-ApiPort 8002 -FrontendPort 8503` or close the process if you own it. Startup waits up to 30 seconds per process by default, configurable with `-StartupTimeoutSeconds`. The launcher prints the location of its local logs on success or startup failure.
 
-You can also start the two processes yourself after activating the virtual environment:
+You can also start the two processes in separate terminals after activating the virtual environment. Check API readiness before launching Streamlit. If you change the manual API port, set `SCAMSHIELD_API_URL` before launching Streamlit.
 
 ```powershell
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
@@ -41,7 +40,7 @@ python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port
 ## First use
 
 1. Open http://127.0.0.1:8501.
-2. Confirm the sidebar says the API is connected.
+2. Confirm the sidebar says **Backend ready in mock mode**. Use **Recheck API readiness** after changing settings or restoring storage.
 3. Choose an evidence type, paste the message, and choose **Preserve and analyze**.
 4. Open the investigation, choose **Verify integrity**, then **Generate PDF report**. The download is served only if the stored PDF still matches its recorded SHA-256 digest.
 
@@ -115,7 +114,7 @@ Set `SCAMSHIELD_API_KEY` before you publish port 8000 beyond your own machine. P
 
 ## Stop it
 
-Close the two PowerShell windows opened by `scripts\start.ps1`.
+Press Ctrl+C in the launcher terminal, or in both server terminals if you started the processes manually.
 
 For Docker:
 
@@ -127,10 +126,13 @@ docker compose down
 
 ## If it does not start
 
-- `API could not be reached` in the sidebar means the API window is not running, or `SCAMSHIELD_API_URL` points somewhere else.
+- **Backend unreachable** means you should verify the backend process and the API URL in the sidebar.
+- If `/health` works but `/health/ready` returns `503`, check its `issues` entries. Restore write access to the SQLite and report directories. Confirm the intended database path before restarting to apply missing migrations. Startup can initialize an empty database at a new path.
+- A fatal database startup error prevents the API from listening. Check the launcher log, confirm the intended SQLite file and its directory permissions, and restart after correcting the problem.
 - `401` means the sidebar key does not match `SCAMSHIELD_API_KEY`.
-- `503` with `AI_PROVIDER=openai` means the key or the model name is missing.
+- When readiness flags provider settings, check `AI_PROVIDER`, or the OpenAI key and model if using OpenAI, and restart the API. OpenAI readiness checks configuration locally. It does not verify credentials, model access, or network connectivity.
 - A completed case stays completed until you turn on **Replace a completed analysis**. A failed replacement keeps the earlier result.
 - Open an investigation to see **AI analysis provenance** and expand **Analysis attempt history** to review retries and failures. Newly generated PDFs include the provenance for the displayed advisory result. Older investigations show a legacy notice when provenance is unavailable.
+- A `RUNNING` attempt has no recorded completion and may still be executing or may have been interrupted. Restart leaves it intact. You can retry an unfinished case or explicitly replace a completed result.
 - A report download returning `409` with a report-integrity message means the stored PDF no longer matches its recorded SHA-256 digest, or the digest metadata is unavailable. The workstation blocks the download and records the outcome in the event history. It does not repair or replace the report.
 - Evidence text and its SHA-256 live in the same SQLite file. The hash shows whether the stored text changed. It is not a certified chain of custody.

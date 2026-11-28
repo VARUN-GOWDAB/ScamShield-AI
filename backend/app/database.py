@@ -4,25 +4,44 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
+from uuid import uuid4
 
 from backend.app import config
 
 
-@contextmanager
-def get_connection() -> Iterator[sqlite3.Connection]:
-    """Open a database connection and close it when the operation is complete."""
-    database_path = Path(config.DATABASE_PATH)
-    database_path.parent.mkdir(parents=True, exist_ok=True)
+REQUIRED_COLUMNS = {
+    "cases": {
+        "case_id", "evidence_type", "original_content", "analysis_status",
+        "risk_level", "scam_type", "summary", "created_at", "evidence_sha256",
+        "evidence_collected_at", "indicators", "recommended_actions", "limitations",
+        "analysis_provider", "analysis_attempt_id",
+    },
+    "analysis_attempts": {
+        "attempt_id", "case_id", "provider", "configured_model", "reported_model",
+        "prompt_version", "prompt_sha256", "provider_response_id", "trigger",
+        "started_at", "completed_at", "duration_ms", "status", "error_code",
+    },
+    "evidence_events": {"event_id", "case_id", "event_type", "event_timestamp", "details"},
+    "reports": {"report_id", "case_id", "filename", "content_sha256", "generated_at"},
+}
 
-    connection = sqlite3.connect(database_path, timeout=5.0)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    connection.execute("PRAGMA busy_timeout = 5000")
+
+def _database_uri(mode: str) -> str:
+    return f"{Path(config.DATABASE_PATH).absolute().as_uri()}?mode={mode}"
+
+
+@contextmanager
+def get_connection(*, initialize: bool = False) -> Iterator[sqlite3.Connection]:
+    """Open existing storage. Only startup may create a database."""
+    if initialize:
+        Path(config.DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
+    mode = "rwc" if initialize else "rw"
+    connection = sqlite3.connect(_database_uri(mode), uri=True, timeout=5.0)
     try:
-        connection.execute("PRAGMA journal_mode = WAL")
-    except sqlite3.DatabaseError:
-        pass
-    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        if initialize:
+            connection.execute("PRAGMA journal_mode = WAL")
         yield connection
         connection.commit()
     except Exception:
@@ -34,7 +53,7 @@ def get_connection() -> Iterator[sqlite3.Connection]:
 
 def initialize_database() -> None:
     """Create the schema and add nullable metadata columns to older databases."""
-    with get_connection() as connection:
+    with get_connection(initialize=True) as connection:
         connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             """
@@ -131,13 +150,36 @@ def initialize_database() -> None:
             ON reports (case_id, generated_at)
             """
         )
+        if not _has_required_schema(connection):
+            raise sqlite3.DatabaseError("Required investigation schema is incomplete.")
 
 
-def database_is_ready() -> bool:
-    """Return whether a trivial query can be executed."""
+def _has_required_schema(connection: sqlite3.Connection) -> bool:
+    tables = {
+        row[0] for row in connection.execute(
+            "SELECT name FROM sqlite_schema WHERE type = 'table'"
+        )
+    }
+    return all(
+        table in tables and columns <= {
+            row[1] for row in connection.execute(f"PRAGMA table_info({table})")
+        }
+        for table, columns in REQUIRED_COLUMNS.items()
+    )
+
+
+def database_readiness() -> str:
+    """Check the existing schema and roll back a real write to the main database."""
     try:
-        with get_connection() as connection:
-            connection.execute("SELECT 1").fetchone()
-    except sqlite3.Error:
-        return False
-    return True
+        connection = sqlite3.connect(_database_uri("rw"), uri=True, timeout=0.5)
+        try:
+            connection.execute("BEGIN")
+            if not _has_required_schema(connection):
+                return "schema_incomplete"
+            connection.execute(f"CREATE TABLE main.readiness_{uuid4().hex} (probe INTEGER)")
+            return "ok"
+        finally:
+            connection.rollback()
+            connection.close()
+    except (OSError, sqlite3.Error):
+        return "unavailable"

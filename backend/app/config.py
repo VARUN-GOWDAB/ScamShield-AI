@@ -32,3 +32,16 @@ CORS_ORIGINS = [
     for origin in os.getenv("CORS_ORIGINS", "").split(",")
     if origin.strip()
 ]
+
+
+def provider_configuration_issue(provider: str, model: str | None) -> str | None:
+    """Validate local provider settings without contacting a provider."""
+    if provider == "mock":
+        return None
+    if provider != "openai":
+        return "Set AI_PROVIDER to mock or openai and restart the API."
+    if not OPENAI_API_KEY.strip() or any(char.isspace() for char in OPENAI_API_KEY):
+        return "Set a nonempty OPENAI_API_KEY without whitespace and restart the API."
+    if not model or any(char.isspace() for char in model):
+        return "Set a nonempty OPENAI_MODEL identifier without whitespace and restart the API."
+    return None
