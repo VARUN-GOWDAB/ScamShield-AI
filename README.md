@@ -68,7 +68,7 @@ The workstation is usable end to end.
 - Failed analysis keeps the evidence, records `ANALYSIS_FAILED`, and can be run again.
 - A completed advisory result is kept unless a replacement is explicitly requested. The prior summary is recorded as an event.
 - Integrity verification and the forensic event history are available.
-- PDF reports are generated on request, stored under `reports/`, and hashed. The digest is stored in the database and is not embedded in the file.
+- PDF reports are generated on request, stored under `reports/`, and hashed. The digest is stored in the database and is not embedded in the file. A download re-reads the stored PDF, recomputes its SHA-256, and returns bytes only when they match the recorded digest.
 - The Streamlit workstation submits evidence, reviews cases, verifies integrity, and downloads reports.
 - Optional `SCAMSHIELD_API_KEY` protects `/api/v1` routes. `/health` and `/health/ready` stay open for process checks.
 
@@ -170,11 +170,11 @@ Other case routes:
 - `GET /api/v1/cases/{case_id}` returns one case, including the stored text.
 - `POST /api/v1/cases/{case_id}/verify-integrity` compares the stored text with its SHA-256 baseline.
 - `GET /api/v1/cases/{case_id}/events` returns the event history in chronological order.
-- `POST /api/v1/cases/{case_id}/reports` verifies integrity, renders a PDF, stores it, and returns the report digest and download path.
+- `POST /api/v1/cases/{case_id}/reports` verifies evidence integrity, renders a PDF, stores it, and returns the report digest and download path.
 - `GET /api/v1/cases/{case_id}/reports` lists stored reports.
-- `GET /api/v1/cases/{case_id}/reports/{report_id}` downloads the PDF.
+- `GET /api/v1/cases/{case_id}/reports/{report_id}` re-verifies the stored PDF's SHA-256 and downloads it only when the bytes match the recorded digest.
 
-A missing case or report returns `404 Not Found`.
+A missing case, report record, or report file returns `404 Not Found`. A modified, empty, or truncated PDF returns `409 Conflict` with a report-integrity error and no PDF bytes. Missing or malformed recorded digest metadata also returns `409 Conflict`, with a distinct `REPORT_INTEGRITY_UNAVAILABLE` code. These checks record `REPORT_INTEGRITY_VERIFIED`, `REPORT_INTEGRITY_FAILED`, or `REPORT_INTEGRITY_UNAVAILABLE` in the case event history.
 
 `GET /health` reports that the process is up. `GET /health/ready` also checks that SQLite accepts a query.
 
@@ -197,6 +197,8 @@ The database migration adds nullable forensic columns to an existing `cases` tab
 These hashes can help detect changes relative to the stored baseline, but storing both evidence and hash in the same SQLite database does not make that database tamper-proof: someone able to alter the database could change both. The hash alone does not prove when or by whom evidence was collected. This application does not claim a certified chain of custody or an independently verified collection time.
 
 PDF reports repeat that limitation. Characters the report font cannot draw are shown as Unicode code points, and long lines may wrap for display. Neither change alters the stored evidence or its digest. The PDF's own SHA-256 is stored beside the investigation record. It is not printed inside the file, because embedding it would change the digest.
+
+Before serving a PDF, the API reads the stored file once, recomputes its SHA-256, compares it with the recorded digest using a constant-time comparison, and returns those exact bytes only when they match. A failed check does not regenerate, repair, overwrite, or delete the report, and it does not change the recorded digest or the original evidence. The report-integrity digest and the evidence digest are separate: a matching PDF digest does not prove that the underlying evidence is authentic. Both digests still live in the same SQLite database, so this check detects changes to the stored file relative to that record but is not a tamper-proof seal.
 
 The bundled report fonts are DejaVu Sans and DejaVu Sans Mono. Their license is in `backend/app/assets/fonts/LICENSE`.
 

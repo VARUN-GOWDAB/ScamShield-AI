@@ -1,6 +1,7 @@
 """Advisory PDF forensic reports for preserved investigations."""
 
 import hashlib
+import hmac
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -54,6 +55,30 @@ class ReportDocument:
     evidence_text: str
     evidence_display: str
     blocks: list[ReportBlock]
+
+
+class ReportFileMissingError(Exception):
+    """The stored report file is absent or cannot be resolved safely."""
+
+
+class ReportIntegrityError(Exception):
+    """A stored report could not be verified against its recorded digest."""
+
+    def __init__(
+        self,
+        status: str,
+        message: str,
+        recorded_sha256: str | None,
+        calculated_sha256: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.recorded_sha256 = recorded_sha256
+        self.calculated_sha256 = calculated_sha256
+
+    @property
+    def code(self) -> str:
+        return f"REPORT_INTEGRITY_{self.status}"
 
 
 def ensure_fonts() -> tuple[str, str]:
@@ -569,6 +594,98 @@ def resolve_report_path(filename: str) -> Path | None:
     if path.parent != root:
         return None
     return path
+
+
+def _is_valid_sha256(value: Any) -> bool:
+    """Return whether a stored digest is a 64-character hexadecimal string."""
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdefABCDEF" for character in value)
+    )
+
+
+def read_verified_report(record: dict[str, Any]) -> bytes:
+    """Read a report once and return its bytes only if the digest matches.
+
+    The exact bytes that were hashed are returned to the caller. A modified,
+    empty, truncated, or unreadable report is never returned.
+    """
+    case_id = record["case_id"]
+    report_id = record["report_id"]
+    recorded_sha256 = record.get("content_sha256")
+    recorded_value = recorded_sha256 if isinstance(recorded_sha256, str) else None
+
+    try:
+        path = resolve_report_path(record.get("filename") or "")
+        if path is None or not path.is_file():
+            raise FileNotFoundError
+
+        if not _is_valid_sha256(recorded_sha256):
+            message = (
+                "Report integrity metadata is unavailable: the recorded SHA-256 "
+                "digest is missing or malformed. Download has been blocked."
+            )
+            case_service.record_report_verification(
+                case_id,
+                report_id,
+                "UNAVAILABLE",
+                recorded_value,
+                None,
+                message,
+            )
+            raise ReportIntegrityError("UNAVAILABLE", message, recorded_value)
+
+        data = path.read_bytes()
+    except FileNotFoundError as error:
+        case_service.record_report_verification(
+            case_id,
+            report_id,
+            "UNAVAILABLE",
+            recorded_value,
+            None,
+            "The stored report file is missing or could not be resolved safely.",
+        )
+        raise ReportFileMissingError("Report file is missing from storage.") from error
+    except OSError:
+        message = "The stored report file could not be read."
+        case_service.record_report_verification(
+            case_id,
+            report_id,
+            "UNAVAILABLE",
+            recorded_value,
+            None,
+            message,
+        )
+        raise
+
+    calculated_sha256 = hashlib.sha256(data).hexdigest()
+    if not hmac.compare_digest(calculated_sha256, recorded_sha256.lower()):
+        message = (
+            "Stored PDF report does not match its recorded SHA-256 digest. "
+            "Download has been blocked to preserve forensic integrity."
+        )
+        case_service.record_report_verification(
+            case_id,
+            report_id,
+            "FAILED",
+            recorded_value,
+            calculated_sha256,
+            message,
+        )
+        raise ReportIntegrityError(
+            "FAILED", message, recorded_value, calculated_sha256
+        )
+
+    case_service.record_report_verification(
+        case_id,
+        report_id,
+        "VERIFIED",
+        recorded_value,
+        calculated_sha256,
+        "Stored PDF report matches its recorded SHA-256 digest.",
+    )
+    return data
 
 
 def write_pdf(filename: str, pdf_bytes: bytes) -> Path:

@@ -2,9 +2,10 @@
 
 import hmac
 import logging
+import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from fastapi.security import APIKeyHeader
 
 from backend.app import config
@@ -292,22 +293,56 @@ def list_case_reports(case_id: str) -> list[ReportResponse]:
     tags=["reports"],
     dependencies=[Depends(require_api_key)],
 )
-def download_case_report(case_id: str, report_id: str) -> FileResponse:
-    """Download one stored PDF report."""
-    record = case_service.get_report(case_id, report_id)
-    if record is None:
+def download_case_report(case_id: str, report_id: str) -> Response:
+    """Download one stored PDF only after verifying its recorded SHA-256 digest."""
+    try:
+        record = case_service.get_report(case_id, report_id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Report not found.",
+            )
+        data = report_service.read_verified_report(record)
+    except report_service.ReportFileMissingError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Report not found.",
+            detail=str(error),
+        ) from error
+    except report_service.ReportIntegrityError as error:
+        logger.info(
+            "Report download blocked case_id=%s report_id=%s status=%s",
+            case_id,
+            report_id,
+            error.status,
         )
-    path = report_service.resolve_report_path(record["filename"])
-    if path is None or not path.is_file():
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Report file is missing from storage.",
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": str(error),
+                "code": error.code,
+                "report_id": report_id,
+            },
+        ) from error
+    except (OSError, sqlite3.Error) as error:
+        logger.exception(
+            "Report download storage failure case_id=%s report_id=%s",
+            case_id,
+            report_id,
         )
-    return FileResponse(
-        path,
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The report could not be verified due to a storage error.",
+        ) from error
+
+    logger.info(
+        "Report verified and downloaded case_id=%s report_id=%s", case_id, report_id
+    )
+    return Response(
+        content=data,
         media_type="application/pdf",
-        filename=_download_filename(case_id, report_id),
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{_download_filename(case_id, report_id)}"'
+            )
+        },
     )

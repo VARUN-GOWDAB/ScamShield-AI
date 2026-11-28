@@ -10,6 +10,7 @@ from pypdf import PdfReader
 
 from backend.app import config
 from backend.app.main import app
+from backend.app.services import report_service
 from backend.app.services.report_service import (
     build_report_document,
     document_plaintext,
@@ -31,6 +32,18 @@ def client(tmp_path, monkeypatch):
 def _reader_text(pdf_bytes: bytes) -> str:
     reader = PdfReader(io.BytesIO(pdf_bytes))
     return "\n".join(page.extract_text() or "" for page in reader.pages)
+
+
+def _create_report(client, content: str = "Disposable report integrity test."):
+    created = client.post(
+        "/api/v1/analyze",
+        json={"evidence_type": "EMAIL", "content": content},
+    )
+    assert created.status_code == 201
+    case_id = created.json()["case_id"]
+    response = client.post(f"/api/v1/cases/{case_id}/reports")
+    assert response.status_code == 201
+    return case_id, response.json()
 
 
 def test_report_document_preserves_exact_evidence_and_states_limits():
@@ -150,7 +163,7 @@ def test_long_lines_are_wrapped_for_display_only():
     assert "wrapped for display" in document_plaintext(document)
 
 
-def test_generate_report_stores_digest_and_downloadable_pdf(client):
+def test_generate_report_stores_digest_and_downloadable_pdf(client, tmp_path):
     content = "Please review this suspicious message.\nDo not click http://phish.example."
     created = client.post(
         "/api/v1/analyze",
@@ -169,6 +182,8 @@ def test_generate_report_stores_digest_and_downloadable_pdf(client):
     assert download.headers["content-type"].startswith("application/pdf")
     assert download.content.startswith(b"%PDF")
     assert hashlib.sha256(download.content).hexdigest() == report["content_sha256"]
+    stored_path = tmp_path / "reports" / f"{report['report_id']}.pdf"
+    assert download.content == stored_path.read_bytes()
     text = _reader_text(download.content)
     assert case_id in text
     assert "does not prove" in text
@@ -180,8 +195,13 @@ def test_generate_report_stores_digest_and_downloadable_pdf(client):
         "AI_ANALYSIS_COMPLETED",
         "INTEGRITY_VERIFIED",
         "REPORT_GENERATED",
+        "REPORT_INTEGRITY_VERIFIED",
     ]
-    assert report["content_sha256"] in events[-1]["details"]
+    assert report["content_sha256"] in events[-2]["details"]
+    verification = events[-1]
+    assert report["report_id"] in verification["details"]
+    assert report["content_sha256"] in verification["details"]
+    assert "VERIFIED" in verification["details"]
     stored = client.get(f"/api/v1/cases/{case_id}").json()
     assert stored["original_content"] == content
 
@@ -226,6 +246,172 @@ def test_missing_report_file_returns_404(client, tmp_path):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Report file is missing from storage."
+    events = client.get(f"/api/v1/cases/{case_id}/events").json()
+    assert events[-1]["event_type"] == "REPORT_INTEGRITY_UNAVAILABLE"
+    assert report["report_id"] in events[-1]["details"]
+
+
+def test_modified_report_is_rejected_without_changing_metadata(client, tmp_path):
+    case_id, report = _create_report(client)
+    path = tmp_path / "reports" / f"{report['report_id']}.pdf"
+    original = path.read_bytes()
+    tampered = original + b"\nDISPOSABLE-TAMPER"
+    path.write_bytes(tampered)
+
+    response = client.get(report["download_path"])
+
+    assert response.status_code == 409
+    assert not response.content.startswith(b"%PDF")
+    detail = response.json()["detail"]
+    assert detail["code"] == "REPORT_INTEGRITY_FAILED"
+    assert detail["report_id"] == report["report_id"]
+    assert "does not match" in detail["message"]
+    assert path.read_bytes() == tampered
+    listed = client.get(f"/api/v1/cases/{case_id}/reports").json()
+    assert listed[0]["content_sha256"] == report["content_sha256"]
+    stored_case = client.get(f"/api/v1/cases/{case_id}").json()
+    assert stored_case["original_content"] == "Disposable report integrity test."
+    events = client.get(f"/api/v1/cases/{case_id}/events").json()
+    assert events[-1]["event_type"] == "REPORT_INTEGRITY_FAILED"
+    assert report["report_id"] in events[-1]["details"]
+    assert report["content_sha256"] in events[-1]["details"]
+    assert hashlib.sha256(tampered).hexdigest() in events[-1]["details"]
+
+
+def test_report_disappearing_before_read_returns_404(client, monkeypatch):
+    case_id, report = _create_report(client)
+
+    def missing_file(_path):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(report_service.Path, "read_bytes", missing_file)
+
+    response = client.get(report["download_path"])
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Report file is missing from storage."
+    events = client.get(f"/api/v1/cases/{case_id}/events").json()
+    assert events[-1]["event_type"] == "REPORT_INTEGRITY_UNAVAILABLE"
+
+
+def test_truncated_or_empty_report_is_rejected(client, tmp_path):
+    _, report = _create_report(client)
+    path = tmp_path / "reports" / f"{report['report_id']}.pdf"
+    original = path.read_bytes()
+
+    for replacement in (original[:50], b""):
+        path.write_bytes(replacement)
+        response = client.get(report["download_path"])
+        assert response.status_code == 409
+        assert not response.content.startswith(b"%PDF")
+        assert response.json()["detail"]["code"] == "REPORT_INTEGRITY_FAILED"
+        assert path.read_bytes() == replacement
+
+
+def test_report_belonging_to_another_case_is_not_downloadable(client):
+    first_case, first_report = _create_report(client, "First case evidence.")
+    _, second_report = _create_report(client, "Second case evidence.")
+
+    response = client.get(
+        f"/api/v1/cases/{first_case}/reports/{second_report['report_id']}"
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Report not found."
+    assert not response.content.startswith(b"%PDF")
+    assert client.get(first_report["download_path"]).status_code == 200
+
+
+def test_unsafe_report_filename_is_rejected_without_path_disclosure(
+    client, tmp_path
+):
+    case_id, report = _create_report(client)
+    connection = sqlite3.connect(tmp_path / "reports.sqlite3")
+    connection.execute(
+        "UPDATE reports SET filename = ? WHERE report_id = ?",
+        ("../outside.pdf", report["report_id"]),
+    )
+    connection.commit()
+    connection.close()
+
+    response = client.get(report["download_path"])
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Report file is missing from storage."
+    assert "outside" not in response.text
+    assert ".." not in response.text
+    events = client.get(f"/api/v1/cases/{case_id}/events").json()
+    assert events[-1]["event_type"] == "REPORT_INTEGRITY_UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    "bad_digest", ["", "not-a-sha256", "a" * 63, "g" * 64]
+)
+def test_missing_or_malformed_recorded_digest_fails_safely(
+    client, tmp_path, bad_digest
+):
+    case_id, report = _create_report(client)
+    connection = sqlite3.connect(tmp_path / "reports.sqlite3")
+    connection.execute(
+        "UPDATE reports SET content_sha256 = ? WHERE report_id = ?",
+        (bad_digest, report["report_id"]),
+    )
+    connection.commit()
+    connection.close()
+
+    response = client.get(report["download_path"])
+
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail["code"] == "REPORT_INTEGRITY_UNAVAILABLE"
+    assert "unavailable" in detail["message"].lower()
+    assert not response.content.startswith(b"%PDF")
+    listed = client.get(f"/api/v1/cases/{case_id}/reports").json()
+    assert listed[0]["content_sha256"] == bad_digest
+    events = client.get(f"/api/v1/cases/{case_id}/events").json()
+    assert events[-1]["event_type"] == "REPORT_INTEGRITY_UNAVAILABLE"
+
+
+def test_report_download_requires_api_key(client, monkeypatch):
+    monkeypatch.setattr(config, "SCAMSHIELD_API_KEY", "report-key")
+    headers = {"X-API-Key": "report-key"}
+    created = client.post(
+        "/api/v1/analyze",
+        headers=headers,
+        json={"evidence_type": "SMS", "content": "Protected report evidence."},
+    )
+    assert created.status_code == 201
+    case_id = created.json()["case_id"]
+    report = client.post(f"/api/v1/cases/{case_id}/reports", headers=headers)
+    assert report.status_code == 201
+
+    assert client.get(report.json()["download_path"]).status_code == 401
+    assert (
+        client.get(
+            report.json()["download_path"],
+            headers={"X-API-Key": "wrong-key"},
+        ).status_code
+        == 401
+    )
+    accepted = client.get(report.json()["download_path"], headers=headers)
+    assert accepted.status_code == 200
+    assert accepted.content.startswith(b"%PDF")
+
+
+def test_report_storage_error_returns_controlled_500(client, monkeypatch):
+    _, report = _create_report(client)
+
+    def fail_to_read(_record):
+        raise OSError("simulated read failure")
+
+    monkeypatch.setattr(report_service, "read_verified_report", fail_to_read)
+
+    response = client.get(report["download_path"])
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "The report could not be verified due to a storage error."
+    )
+    assert not response.content.startswith(b"%PDF")
 
 
 def test_tampered_evidence_is_reported_as_failed(client, tmp_path):

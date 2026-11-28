@@ -364,6 +364,45 @@ def record_report(
     }
 
 
+def record_report_verification(
+    case_id: str,
+    report_id: str,
+    status: str,
+    recorded_sha256: str | None,
+    calculated_sha256: str | None,
+    message: str,
+) -> None:
+    """Record a report-file integrity verification attempt.
+
+    This is separate from evidence integrity: a matching PDF digest does not
+    establish that the underlying evidence is authentic.
+    """
+    event_type = f"REPORT_INTEGRITY_{status}"
+    details = (
+        f"Report {report_id} integrity outcome: {status}. "
+        f"Recorded SHA-256: {recorded_sha256 or 'not available'}. "
+        f"Calculated SHA-256: {calculated_sha256 or 'not available'}. "
+        f"{message}"
+    )
+    if len(details) > 2000:
+        details = details[:1999] + "…"
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO evidence_events (
+                event_id, case_id, event_type, event_timestamp, details
+            ) VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                str(uuid4()),
+                case_id,
+                event_type,
+                get_utc_timestamp(),
+                details,
+            ),
+        )
+
+
 def list_reports(case_id: str) -> list[dict[str, Any]] | None:
     """Return reports for a case, newest first, or None when the case does not exist."""
     with get_connection() as connection:

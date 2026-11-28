@@ -43,7 +43,7 @@ python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port
 1. Open http://127.0.0.1:8501.
 2. Confirm the sidebar says the API is connected.
 3. Choose an evidence type, paste the message, and choose **Preserve and analyze**.
-4. Open the investigation, choose **Verify integrity**, then **Generate PDF report**.
+4. Open the investigation, choose **Verify integrity**, then **Generate PDF report**. The download is served only if the stored PDF still matches its recorded SHA-256 digest.
 
 Mock mode stores the text and returns a labeled inconclusive result. It does not read the message. The sidebar can load a fictional example so you can try the screens.
 
@@ -131,4 +131,5 @@ docker compose down
 - `401` means the sidebar key does not match `SCAMSHIELD_API_KEY`.
 - `503` with `AI_PROVIDER=openai` means the key or the model name is missing.
 - A completed case stays completed until you turn on **Replace a completed analysis**. A failed replacement keeps the earlier result.
+- A report download returning `409` with a report-integrity message means the stored PDF no longer matches its recorded SHA-256 digest, or the digest metadata is unavailable. The workstation blocks the download and records the outcome in the event history. It does not repair or replace the report.
 - Evidence text and its SHA-256 live in the same SQLite file. The hash shows whether the stored text changed. It is not a certified chain of custody.

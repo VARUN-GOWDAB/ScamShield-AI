@@ -8,11 +8,18 @@ import requests
 class ApiError(Exception):
     """A non-success response from the ScamShield API."""
 
-    def __init__(self, status_code: int, message: str, case_id: str | None = None):
+    def __init__(
+        self,
+        status_code: int,
+        message: str,
+        case_id: str | None = None,
+        code: str | None = None,
+    ):
         super().__init__(message)
         self.status_code = status_code
         self.message = message
         self.case_id = case_id
+        self.code = code
 
 
 class ScamShieldClient:
@@ -96,23 +103,26 @@ class ScamShieldClient:
         except requests.RequestException as error:
             raise ApiError(0, "The API could not be reached.") from error
         if response.status_code >= 400:
-            message, case_id = _error_detail(response)
-            raise ApiError(response.status_code, message, case_id)
+            message, case_id, code = _error_detail(response)
+            raise ApiError(response.status_code, message, case_id, code)
         return response
 
 
-def _error_detail(response: requests.Response) -> tuple[str, str | None]:
+def _error_detail(
+    response: requests.Response,
+) -> tuple[str, str | None, str | None]:
     try:
         payload = response.json()
     except ValueError:
         text = response.text.strip()
-        return text or f"The API returned HTTP {response.status_code}.", None
+        return text or f"The API returned HTTP {response.status_code}.", None, None
 
     detail = payload.get("detail") if isinstance(payload, dict) else payload
     if isinstance(detail, dict):
         return (
             str(detail.get("message") or detail),
             detail.get("case_id"),
+            detail.get("code"),
         )
     if isinstance(detail, list):
         messages = []
@@ -121,7 +131,7 @@ def _error_detail(response: requests.Response) -> tuple[str, str | None]:
                 messages.append(str(item["msg"]))
             else:
                 messages.append(str(item))
-        return "; ".join(messages) or f"HTTP {response.status_code}", None
+        return "; ".join(messages) or f"HTTP {response.status_code}", None, None
     if detail:
-        return str(detail), None
-    return f"The API returned HTTP {response.status_code}.", None
+        return str(detail), None, None
+    return f"The API returned HTTP {response.status_code}.", None, None

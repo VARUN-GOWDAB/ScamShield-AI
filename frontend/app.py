@@ -129,7 +129,27 @@ def report_download_name(case_id: str, report_id: str) -> str:
     return f"scamshield-{safe_case}-{safe_report}.pdf"
 
 
+def clear_report_download_state(case_id: str, report_id: str | None = None) -> None:
+    """Drop cached PDF bytes that may no longer represent a verified report."""
+    st.session_state.pop(f"pdf-{case_id}", None)
+    if report_id:
+        st.session_state.pop(f"stored-pdf-{report_id}", None)
+
+
 def show_api_error(error: ApiError) -> None:
+    if error.status_code == 409 and error.code == "REPORT_INTEGRITY_FAILED":
+        st.error(
+            "Report integrity verification failed. The stored PDF does not "
+            "match its recorded SHA-256 digest. Download has been blocked to "
+            "preserve forensic integrity."
+        )
+        return
+    if error.status_code == 409 and error.code == "REPORT_INTEGRITY_UNAVAILABLE":
+        st.error(
+            "Report integrity metadata is unavailable or malformed. Download "
+            "has been blocked because the stored PDF cannot be verified."
+        )
+        return
     if error.status_code == 409:
         st.error(
             "This case already has a completed analysis. Turn on "
@@ -368,6 +388,10 @@ def render_case(case_id: str) -> None:
     )
     render_result_summary(case)
 
+    report_error = st.session_state.get(f"report-error-{case_id}")
+    if report_error:
+        show_api_error(report_error)
+
     action_col, retry_col, report_col = st.columns(3)
     with action_col:
         if st.button("Verify integrity", key=f"verify-{case_id}"):
@@ -393,13 +417,18 @@ def render_case(case_id: str) -> None:
                 show_api_error(error)
     with report_col:
         if st.button("Generate PDF report", key=f"report-{case_id}"):
+            st.session_state.pop(f"report-error-{case_id}", None)
+            created = None
             try:
                 created = api.create_report(case_id)
                 pdf = api.download_report(case_id, created["report_id"])
                 st.session_state[f"pdf-{case_id}"] = (created, pdf)
                 st.rerun()
             except ApiError as error:
-                show_api_error(error)
+                report_id = created["report_id"] if created else None
+                clear_report_download_state(case_id, report_id)
+                st.session_state[f"report-error-{case_id}"] = error
+                st.rerun()
 
     integrity = st.session_state.get(f"integrity-{case_id}")
     if integrity:
@@ -434,12 +463,17 @@ def render_case(case_id: str) -> None:
         for report in reports:
             label = f"Prepare download · {report['generated_at']}"
             if st.button(label, key=f"load-report-{report['report_id']}"):
+                st.session_state.pop(f"report-error-{case_id}", None)
+                st.session_state.pop(f"stored-pdf-{report['report_id']}", None)
                 try:
                     pdf = api.download_report(case_id, report["report_id"])
                 except ApiError as error:
-                    show_api_error(error)
+                    clear_report_download_state(case_id, report["report_id"])
+                    st.session_state[f"report-error-{case_id}"] = error
+                    st.rerun()
                 else:
                     st.session_state[f"stored-pdf-{report['report_id']}"] = pdf
+                    st.rerun()
             stored_pdf = st.session_state.get(f"stored-pdf-{report['report_id']}")
             if stored_pdf:
                 st.download_button(
