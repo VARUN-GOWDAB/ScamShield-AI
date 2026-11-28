@@ -347,6 +347,45 @@ def render_investigations() -> None:
         render_case(st.session_state.selected_case_id)
 
 
+def render_analysis_provenance(case: dict) -> None:
+    st.markdown("**AI analysis provenance**")
+    provenance = case.get("analysis_provenance")
+    attempts = case.get("analysis_attempts") or []
+    if provenance:
+        st.text(
+            f"Provider: {provenance['provider']} · Status: {provenance['status']}\n"
+            f"Configured model: {provenance.get('configured_model') or 'Unavailable'}\n"
+            f"Provider-reported model: {provenance.get('reported_model') or 'Unavailable'}\n"
+            f"Instruction version: {provenance['prompt_version']}\n"
+            f"Started (UTC): {provenance['started_at']}\n"
+            f"Completed (UTC): {provenance['completed_at']}\n"
+            f"Duration: {provenance['duration_ms']} ms"
+        )
+        with st.expander("Producing attempt and technical identifiers"):
+            st.text(f"Attempt ID: {provenance['attempt_id']}")
+            st.text(f"Instruction SHA-256: {provenance['prompt_sha256']}")
+            if provenance.get("provider_response_id"):
+                st.text(f"Provider response ID: {provenance['provider_response_id']}")
+    elif case.get("analysis_status") == "ANALYSIS_COMPLETED" or (
+        not attempts and case.get("analysis_status") == "ANALYSIS_FAILED"
+    ):
+        st.caption("Provenance was not recorded for this legacy investigation.")
+    else:
+        st.caption("No completed analysis result has been recorded.")
+
+    if attempts:
+        with st.expander("Analysis attempt history"):
+            for attempt in reversed(attempts):
+                current = attempt["attempt_id"] == case.get("analysis_attempt_id")
+                label = " · Produces current result" if current else ""
+                failure = f" · {attempt['error_code']}" if attempt.get("error_code") else ""
+                st.text(
+                    f"{attempt['started_at']} · {attempt['provider']} · "
+                    f"{attempt['trigger']} · {attempt['status']}{failure}{label}\n"
+                    f"{attempt['attempt_id']}"
+                )
+
+
 def render_case(case_id: str) -> None:
     api = client_from_state()
     try:
@@ -387,6 +426,11 @@ def render_case(case_id: str) -> None:
         label_visibility="collapsed",
     )
     render_result_summary(case)
+    render_analysis_provenance(case)
+
+    retry_error = st.session_state.pop(f"retry-error-{case_id}", None)
+    if retry_error:
+        show_api_error(retry_error)
 
     report_error = st.session_state.get(f"report-error-{case_id}")
     if report_error:
@@ -414,7 +458,8 @@ def render_case(case_id: str) -> None:
                 )
                 st.rerun()
             except ApiError as error:
-                show_api_error(error)
+                st.session_state[f"retry-error-{case_id}"] = error
+                st.rerun()
     with report_col:
         if st.button("Generate PDF report", key=f"report-{case_id}"):
             st.session_state.pop(f"report-error-{case_id}", None)

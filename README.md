@@ -67,6 +67,7 @@ The workstation is usable end to end.
 - Evidence is preserved with its SHA-256 baseline and UTC collection time before analysis runs.
 - Failed analysis keeps the evidence, records `ANALYSIS_FAILED`, and can be run again.
 - A completed advisory result is kept unless a replacement is explicitly requested. The prior summary is recorded as an event.
+- Analysis attempt history records provider and instruction metadata, timing, and sanitized outcomes. The case identifies the attempt that produced its current advisory result.
 - Integrity verification and the forensic event history are available.
 - PDF reports are generated on request, stored under `reports/`, and hashed. The digest is stored in the database and is not embedded in the file. A download re-reads the stored PDF, recomputes its SHA-256, and returns bytes only when they match the recorded digest.
 - The Streamlit workstation submits evidence, reviews cases, verifies integrity, and downloads reports.
@@ -163,6 +164,29 @@ Content-Type: application/json
 ```
 
 A completed case returns `409 Conflict` unless the body is `{"replace_completed": true}`. Replacement records the previous provider, risk level, and summary, then stores the new advisory result. The original evidence and its digest are not changed. The workstation explains this with the "Replace a completed analysis" control.
+
+### Analysis provenance
+
+`GET /api/v1/cases/{case_id}` includes `analysis_attempts` in start order and `analysis_provenance` for the currently displayed result. Successful analysis and retry responses also include `analysis_provenance`. Case responses include a nullable `analysis_attempt_id` that points to the producing attempt. Analysis failure responses retain `detail.message` and `detail.case_id` and include `detail.attempt_id` when the failure is recorded. Access uses the existing case routes and API-key protection.
+
+| Attempt field | Type | Meaning |
+| --- | --- | --- |
+| `attempt_id`, `case_id` | Strings | Unique attempt UUID and associated investigation ID |
+| `provider` | String | `mock`, `openai`, or `unconfigured` |
+| `configured_model` | Nullable string | Model selected in application configuration |
+| `reported_model`, `provider_response_id` | Nullable strings | Identifiers returned by the provider, when available |
+| `prompt_version`, `prompt_sha256` | Nullable strings | Instruction version and SHA-256 hex digest for that execution |
+| `trigger` | String | `INITIAL`, `RETRY`, or `REPLACEMENT` |
+| `started_at`, `completed_at` | UTC ISO 8601 timestamps | Attempt initiation and provider execution completion. Completion is null while unfinished. |
+| `duration_ms` | Nullable integer | Monotonic elapsed milliseconds around provider execution, including local response validation. SQLite writes are excluded. |
+| `status` | String | `RUNNING`, `SUCCEEDED`, or `FAILED` |
+| `error_code` | Nullable string | Sanitized classification such as `TIMEOUT`, `INVALID_RESPONSE`, or `RESULT_CONFLICT` |
+
+The OpenAI fingerprint hashes UTF-8 JSON built from the actual instruction string, strict structured-output format and schema, output token limit, and tool list. Key order is preserved so changes to the requested schema's property order affect the digest. Update `ANALYSIS_PROMPT_VERSION` when changing those instructions or constraints. Mock mode fingerprints the deterministic local placeholder output, uses `local-mock-v1` as its instruction version, and has no model or provider response ID. The fingerprint excludes evidence, model IDs, credentials, transport settings, and provider output. It helps compare instruction configurations. Provider or model behavior can still vary for identical fingerprints.
+
+SQLite startup adds an indexed `analysis_attempts` table and a nullable result pointer to `cases`. Initialization is repeatable and leaves existing case, evidence, and report records in place. Legacy results have null provenance and no fabricated attempts. A run is recorded as `RUNNING` before its provider is called. Its result, terminal provenance, and forensic completion or failure event are then saved together. A crash or uncommitted finalization can leave a `RUNNING` attempt with no terminal data. These attempts remain visible and can be followed by a new retry or explicit replacement without being treated as successful.
+
+Retries and replacements preserve prior attempts. Only a successful replacement changes the producing pointer. Forensic completion, failure, and replacement events reference the corresponding attempt IDs. The attempt table stores execution metadata and omits request payloads, evidence text, and raw provider exceptions. New PDFs show provenance for the advisory result they contain. Previously issued PDFs and their recorded digests are preserved. Provenance traces the execution of an advisory result. Evidence hashes and PDF hashes separately verify stored bytes against their baselines.
 
 Other case routes:
 

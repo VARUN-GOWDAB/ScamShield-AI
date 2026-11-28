@@ -1,6 +1,8 @@
 """Provider-backed scam analysis with a safe, clearly labeled mock mode."""
 
 import json
+import re
+from dataclasses import dataclass, field
 from typing import Any
 
 import openai
@@ -9,8 +11,11 @@ from pydantic import ValidationError
 
 from backend.app import config
 from backend.app.schemas import ScamAnalysis
+from backend.app.services.forensic_service import generate_sha256
 
 REQUEST_TIMEOUT_SECONDS = 30.0
+ANALYSIS_PROMPT_VERSION = "openai-v1"
+MOCK_IMPLEMENTATION_VERSION = "local-mock-v1"
 ANALYSIS_INSTRUCTIONS = """
 You are an advisory assistant analyzing suspicious emails, SMS messages, and
 online advertisements for possible scam or phishing indicators.
@@ -51,34 +56,92 @@ class InvalidAnalysisResponse(AnalysisError):
     """The response did not conform to the analysis schema."""
 
 
-def _mock_analysis() -> ScamAnalysis:
-    return ScamAnalysis(
-        risk_level="INCONCLUSIVE",
-        scam_type="Not assessed by mock provider",
-        summary=(
+@dataclass
+class AnalysisExecution:
+    """Configuration snapshot and optional metadata from one provider call."""
+
+    provider: str
+    configured_model: str | None = None
+    prompt_version: str | None = None
+    prompt_sha256: str | None = None
+    instructions: dict[str, Any] = field(default_factory=dict)
+    mock_output: str | None = None
+    reported_model: str | None = None
+    provider_response_id: str | None = None
+
+
+def _metadata_identifier(value: Any) -> str | None:
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_.:/-]{1,256}", value):
+        return None
+    if config.OPENAI_API_KEY and config.OPENAI_API_KEY in value:
+        return None
+    return value
+
+
+def prepare_execution() -> AnalysisExecution:
+    """Snapshot the same instruction configuration the provider call will use."""
+    provider = config.AI_PROVIDER.strip().lower()
+    if provider == "openai":
+        instructions = {
+            "instructions": ANALYSIS_INSTRUCTIONS,
+            "max_output_tokens": 1500,
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "scam_content_analysis",
+                    "strict": True,
+                    "schema": ScamAnalysis.model_json_schema(),
+                }
+            },
+            "tools": [],
+        }
+        return AnalysisExecution(
+            provider="openai",
+            configured_model=config.OPENAI_MODEL or None,
+            prompt_version=ANALYSIS_PROMPT_VERSION,
+            prompt_sha256=generate_sha256(json.dumps(instructions, ensure_ascii=False)),
+            instructions=instructions,
+        )
+    if provider == "mock":
+        output = json.dumps(_mock_output(), sort_keys=True)
+        return AnalysisExecution(
+            provider="mock",
+            prompt_version=MOCK_IMPLEMENTATION_VERSION,
+            prompt_sha256=generate_sha256(output),
+            mock_output=output,
+        )
+    return AnalysisExecution(provider="unconfigured")
+
+
+def persisted_model(execution: AnalysisExecution) -> str | None:
+    """Store only a safe model identifier, never request credentials."""
+    return _metadata_identifier(execution.configured_model)
+
+
+def _mock_output() -> dict[str, Any]:
+    return {
+        "risk_level": "INCONCLUSIVE",
+        "scam_type": "Not assessed by mock provider",
+        "summary": (
             "Mock provider is enabled. No scam assessment or content analysis "
             "was performed."
         ),
-        indicators=[],
-        recommended_actions=[
+        "indicators": [],
+        "recommended_actions": [
             "Review the content manually before taking action.",
             "Do not open links or provide sensitive information unless verified.",
         ],
-        limitations=[
+        "limitations": [
             "This is a mock result and does not analyze the submitted content.",
             "No conclusion about fraud or AI authorship can be drawn from this result.",
         ],
-    )
+    }
 
 
 def _create_openai_client() -> OpenAI:
     if not config.OPENAI_API_KEY:
         raise AnalysisConfigurationError(
             "AI_PROVIDER is openai, but OPENAI_API_KEY is not configured."
-        )
-    if not config.OPENAI_MODEL:
-        raise AnalysisConfigurationError(
-            "AI_PROVIDER is openai, but OPENAI_MODEL is not configured."
         )
     return OpenAI(
         api_key=config.OPENAI_API_KEY,
@@ -96,28 +159,24 @@ def _validate_quotes(result: ScamAnalysis, content: str) -> None:
             )
 
 
-def _analyze_with_openai(evidence_type: str, content: str) -> ScamAnalysis:
+def _analyze_with_openai(
+    evidence_type: str, content: str, execution: AnalysisExecution
+) -> ScamAnalysis:
+    if not execution.configured_model:
+        raise AnalysisConfigurationError(
+            "AI_PROVIDER is openai, but OPENAI_MODEL is not configured."
+        )
     try:
         client = _create_openai_client()
         response = client.responses.create(
-            model=config.OPENAI_MODEL,
-            instructions=ANALYSIS_INSTRUCTIONS,
+            model=execution.configured_model,
             input=json.dumps(
                 {"evidence_type": evidence_type, "submitted_content": content},
                 ensure_ascii=False,
             ),
-            max_output_tokens=1500,
-            text={
-                "format": {
-                    "type": "json_schema",
-                    "name": "scam_content_analysis",
-                    "strict": True,
-                    "schema": ScamAnalysis.model_json_schema(),
-                }
-            },
-            tools=[],
             store=False,
             timeout=REQUEST_TIMEOUT_SECONDS,
+            **execution.instructions,
         )
     except openai.APITimeoutError as error:
         raise AnalysisTimeoutError("The AI provider request timed out.") from error
@@ -136,6 +195,8 @@ def _analyze_with_openai(evidence_type: str, content: str) -> ScamAnalysis:
     except openai.OpenAIError as error:
         raise AnalysisProviderError("The AI provider request failed.") from error
 
+    execution.reported_model = _metadata_identifier(getattr(response, "model", None))
+    execution.provider_response_id = _metadata_identifier(getattr(response, "id", None))
     output_text = getattr(response, "output_text", None)
     if not isinstance(output_text, str) or not output_text.strip():
         raise InvalidAnalysisResponse("The AI provider returned an empty response.")
@@ -150,13 +211,15 @@ def _analyze_with_openai(evidence_type: str, content: str) -> ScamAnalysis:
     return result
 
 
-def analyze_content(evidence_type: str, content: str) -> tuple[str, ScamAnalysis]:
+def analyze_content(
+    evidence_type: str, content: str, *, execution: AnalysisExecution | None = None
+) -> tuple[str, ScamAnalysis]:
     """Analyze evidence with the configured provider and identify its source."""
-    provider = config.AI_PROVIDER.strip().lower()
-    if provider == "mock":
-        return "mock", _mock_analysis()
-    if provider == "openai":
-        return "openai", _analyze_with_openai(evidence_type, content)
+    execution = execution or prepare_execution()
+    if execution.provider == "mock" and execution.mock_output is not None:
+        return "mock", ScamAnalysis.model_validate_json(execution.mock_output)
+    if execution.provider == "openai":
+        return "openai", _analyze_with_openai(evidence_type, content, execution)
     raise AnalysisConfigurationError(
         "AI_PROVIDER must be either 'mock' or 'openai'."
     )

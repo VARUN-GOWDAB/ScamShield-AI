@@ -231,6 +231,35 @@ def build_report_document(
     blocks.append(ReportBlock("heading", "Submitted evidence"))
     blocks.append(ReportBlock("mono", evidence_display))
     blocks.extend(_analysis_blocks(case))
+    blocks.append(ReportBlock("heading", "AI analysis provenance"))
+    provenance = case.get("analysis_provenance")
+    if provenance:
+        blocks.append(
+            ReportBlock(
+                "kv",
+                rows=[
+                    (label, _display_value(provenance.get(field)))
+                    for label, field in (
+                        ("Producing attempt", "attempt_id"),
+                        ("Provider", "provider"),
+                        ("Configured model", "configured_model"),
+                        ("Provider-reported model", "reported_model"),
+                        ("Instruction version", "prompt_version"),
+                        ("Instruction SHA-256", "prompt_sha256"),
+                        ("Provider response ID", "provider_response_id"),
+                        ("Execution status", "status"),
+                        ("Started (UTC)", "started_at"),
+                        ("Completed (UTC)", "completed_at"),
+                        ("Duration (ms)", "duration_ms"),
+                    )
+                    if provenance.get(field) is not None
+                ],
+            )
+        )
+    else:
+        blocks.append(
+            ReportBlock("paragraph", "Provenance is unavailable for the stored advisory result.")
+        )
     blocks.append(ReportBlock("heading", "Integrity check"))
     blocks.append(
         ReportBlock(

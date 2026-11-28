@@ -131,5 +131,6 @@ docker compose down
 - `401` means the sidebar key does not match `SCAMSHIELD_API_KEY`.
 - `503` with `AI_PROVIDER=openai` means the key or the model name is missing.
 - A completed case stays completed until you turn on **Replace a completed analysis**. A failed replacement keeps the earlier result.
+- Open an investigation to see **AI analysis provenance** and expand **Analysis attempt history** to review retries and failures. Newly generated PDFs include the provenance for the displayed advisory result. Older investigations show a legacy notice when provenance is unavailable.
 - A report download returning `409` with a report-integrity message means the stored PDF no longer matches its recorded SHA-256 digest, or the digest metadata is unavailable. The workstation blocks the download and records the outcome in the event history. It does not repair or replace the report.
 - Evidence text and its SHA-256 live in the same SQLite file. The hash shows whether the stored text changed. It is not a certified chain of custody.

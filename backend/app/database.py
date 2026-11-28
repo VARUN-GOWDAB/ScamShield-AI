@@ -33,8 +33,9 @@ def get_connection() -> Iterator[sqlite3.Connection]:
 
 
 def initialize_database() -> None:
-    """Create the schema and add forensic columns to existing cases tables."""
+    """Create the schema and add nullable metadata columns to older databases."""
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS cases (
@@ -50,6 +51,26 @@ def initialize_database() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS analysis_attempts (
+                attempt_id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(case_id),
+                provider TEXT NOT NULL,
+                configured_model TEXT,
+                reported_model TEXT,
+                prompt_version TEXT,
+                prompt_sha256 TEXT,
+                provider_response_id TEXT,
+                trigger TEXT NOT NULL CHECK (trigger IN ('INITIAL', 'RETRY', 'REPLACEMENT')),
+                started_at TEXT NOT NULL,
+                completed_at TEXT,
+                duration_ms INTEGER CHECK (duration_ms >= 0),
+                status TEXT NOT NULL CHECK (status IN ('RUNNING', 'SUCCEEDED', 'FAILED')),
+                error_code TEXT
+            )
+            """
+        )
         existing_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(cases)")
         }
@@ -60,6 +81,7 @@ def initialize_database() -> None:
             "recommended_actions": "TEXT",
             "limitations": "TEXT",
             "analysis_provider": "TEXT",
+            "analysis_attempt_id": "TEXT REFERENCES analysis_attempts(attempt_id)",
         }
         for column_name, column_type in forensic_columns.items():
             if column_name not in existing_columns:
@@ -95,6 +117,12 @@ def initialize_database() -> None:
             """
             CREATE INDEX IF NOT EXISTS idx_evidence_events_case_id
             ON evidence_events (case_id, event_timestamp)
+            """
+        )
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_analysis_attempts_case_id
+            ON analysis_attempts (case_id, started_at)
             """
         )
         connection.execute(

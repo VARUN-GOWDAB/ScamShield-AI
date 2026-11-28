@@ -1,17 +1,21 @@
 """Database operations for investigation cases."""
 
+import sqlite3
 from typing import Any
 from uuid import uuid4
 
 from backend.app.database import get_connection
+from backend.app.schemas import ScamAnalysis
 from backend.app.services.forensic_service import (
     generate_sha256,
     get_utc_timestamp,
     verify_integrity,
 )
 from backend.app.services.analysis_service import (
+    AnalysisExecution,
     analysis_from_storage,
     analysis_to_storage,
+    persisted_model,
 )
 
 ANALYSIS_PENDING = "PENDING_AI_ANALYSIS"
@@ -88,7 +92,7 @@ def get_all_cases(
         SELECT case_id, evidence_type, analysis_status,
                risk_level, scam_type, summary, created_at,
                evidence_sha256, evidence_collected_at, indicators,
-               recommended_actions, limitations, analysis_provider
+               recommended_actions, limitations, analysis_provider, analysis_attempt_id
         FROM cases
         ORDER BY created_at DESC, case_id DESC
     """
@@ -105,105 +109,149 @@ def get_all_cases(
     return [analysis_from_storage(dict(row)) for row in rows]
 
 
-def get_case(case_id: str) -> dict[str, Any] | None:
-    """Return a case by its unique identifier, or None if it does not exist."""
-    with get_connection() as connection:
-        row = connection.execute(
-            """
-            SELECT case_id, evidence_type, original_content, analysis_status,
-                   risk_level, scam_type, summary, created_at,
-                   evidence_sha256, evidence_collected_at, indicators,
-                   recommended_actions, limitations, analysis_provider
-            FROM cases
-            WHERE case_id = ?
-            """,
-            (case_id,),
-        ).fetchone()
-    return analysis_from_storage(dict(row)) if row is not None else None
+def _get_case(connection: sqlite3.Connection, case_id: str) -> dict[str, Any] | None:
+    row = connection.execute(
+        "SELECT * FROM cases WHERE case_id = ?", (case_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    case = analysis_from_storage(dict(row))
+    attempt = connection.execute(
+        """
+        SELECT * FROM analysis_attempts
+        WHERE case_id = ? AND attempt_id = ? AND status = 'SUCCEEDED'
+        """,
+        (case_id, case["analysis_attempt_id"]),
+    ).fetchone()
+    case["analysis_provenance"] = dict(attempt) if attempt is not None else None
+    return case
 
 
-def save_analysis(
-    case_id: str, provider: str, result: Any
-) -> dict[str, Any] | None:
-    """Persist validated provider results and a completion event atomically."""
-    stored_result = analysis_to_storage(result)
+def get_case(case_id: str, *, include_attempts: bool = False) -> dict[str, Any] | None:
+    """Read the current result and its provenance from one SQLite snapshot."""
     with get_connection() as connection:
-        cursor = connection.execute(
-            """
-            UPDATE cases
-            SET risk_level = ?, scam_type = ?, summary = ?, indicators = ?,
-                recommended_actions = ?, limitations = ?, analysis_provider = ?,
-                analysis_status = ?
-            WHERE case_id = ?
-            """,
-            (
-                stored_result["risk_level"],
-                stored_result["scam_type"],
-                stored_result["summary"],
-                stored_result["indicators"],
-                stored_result["recommended_actions"],
-                stored_result["limitations"],
-                provider,
-                "ANALYSIS_COMPLETED",
-                case_id,
-            ),
-        )
-        if cursor.rowcount == 0:
-            return None
+        connection.execute("BEGIN")
+        case = _get_case(connection, case_id)
+        if case is not None and include_attempts:
+            attempts = connection.execute(
+                """
+                SELECT * FROM analysis_attempts WHERE case_id = ?
+                ORDER BY started_at ASC, rowid ASC
+                """,
+                (case_id,),
+            )
+            case["analysis_attempts"] = [dict(attempt) for attempt in attempts]
+    return case
+
+
+def start_analysis(
+    case_id: str, execution: AnalysisExecution, started_at: str, trigger: str
+) -> str:
+    """Persist an attempt before executing its provider call."""
+    attempt_id = str(uuid4())
+    with get_connection() as connection:
         connection.execute(
             """
-            INSERT INTO evidence_events (
-                event_id, case_id, event_type, event_timestamp, details
-            ) VALUES (?, ?, ?, ?, ?)
+            INSERT INTO analysis_attempts (
+                attempt_id, case_id, provider, configured_model, prompt_version,
+                prompt_sha256, started_at, trigger, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'RUNNING')
             """,
             (
-                str(uuid4()),
-                case_id,
-                "AI_ANALYSIS_COMPLETED",
-                get_utc_timestamp(),
-                f"Analysis completed using the {provider} provider.",
+                attempt_id, case_id, execution.provider, persisted_model(execution),
+                execution.prompt_version, execution.prompt_sha256, started_at, trigger,
             ),
         )
-    return get_case(case_id)
+    return attempt_id
 
 
-def mark_analysis_failed(
+def finish_analysis(
     case_id: str,
-    provider: str,
-    details: str,
+    attempt_id: str,
+    execution: AnalysisExecution,
+    completed_at: str,
+    duration_ms: int,
     *,
-    preserve_completed: bool = False,
-) -> None:
-    """Record an analysis failure without changing the preserved evidence.
-
-    A failed replacement keeps the previous completed advisory result.
-    """
+    result: ScamAnalysis | None = None,
+    error_code: str | None = None,
+    replace_completed: bool = False,
+) -> dict[str, Any] | None:
+    """Finalize the attempt, case result, and events in one write transaction."""
     with get_connection() as connection:
-        if not preserve_completed:
+        connection.execute("BEGIN IMMEDIATE")
+        case = _get_case(connection, case_id)
+        if case is None:
+            raise RuntimeError("Analysis case no longer exists.")
+        completed = case["analysis_status"] == "ANALYSIS_COMPLETED"
+        conflict = result is not None and completed and not replace_completed
+        if conflict:
+            result = None
+            error_code = "RESULT_CONFLICT"
+        succeeded = result is not None
+        cursor = connection.execute(
+            """
+            UPDATE analysis_attempts
+            SET reported_model = ?, provider_response_id = ?, completed_at = ?,
+                duration_ms = ?, status = ?, error_code = ?
+            WHERE case_id = ? AND attempt_id = ? AND status = 'RUNNING'
+            """,
+            (
+                execution.reported_model, execution.provider_response_id, completed_at,
+                duration_ms, "SUCCEEDED" if succeeded else "FAILED", error_code,
+                case_id, attempt_id,
+            ),
+        )
+        if cursor.rowcount != 1:
+            raise RuntimeError("Analysis attempt could not be finalized.")
+
+        if succeeded:
+            if completed:
+                _record_analysis_replacement(connection, case, attempt_id, completed_at)
+            stored = analysis_to_storage(result)
             connection.execute(
                 """
                 UPDATE cases
-                SET analysis_status = ?, analysis_provider = ?, risk_level = NULL,
-                    scam_type = NULL, summary = NULL, indicators = NULL,
-                    recommended_actions = NULL, limitations = NULL
-                WHERE case_id = ?
+                SET risk_level = :risk_level, scam_type = :scam_type,
+                    summary = :summary, indicators = :indicators,
+                    recommended_actions = :recommended_actions, limitations = :limitations,
+                    analysis_provider = :provider, analysis_status = 'ANALYSIS_COMPLETED',
+                    analysis_attempt_id = :attempt_id
+                WHERE case_id = :case_id
                 """,
-                ("ANALYSIS_FAILED", provider, case_id),
+                dict(stored, provider=execution.provider, attempt_id=attempt_id, case_id=case_id),
             )
-        connection.execute(
-            """
-            INSERT INTO evidence_events (
-                event_id, case_id, event_type, event_timestamp, details
-            ) VALUES (?, ?, ?, ?, ?)
-            """,
-            (
-                str(uuid4()),
-                case_id,
-                "AI_ANALYSIS_FAILED",
-                get_utc_timestamp(),
-                details,
-            ),
-        )
+            event_type = "AI_ANALYSIS_COMPLETED"
+            details = f"Attempt {attempt_id} completed using the {execution.provider} provider."
+        else:
+            if not completed:
+                connection.execute(
+                    """
+                    UPDATE cases
+                    SET analysis_status = 'ANALYSIS_FAILED', analysis_provider = ?,
+                        risk_level = NULL, scam_type = NULL, summary = NULL, indicators = NULL,
+                        recommended_actions = NULL, limitations = NULL, analysis_attempt_id = NULL
+                    WHERE case_id = ?
+                    """,
+                    (execution.provider, case_id),
+                )
+            event_type = "AI_ANALYSIS_FAILED"
+            details = f"Attempt {attempt_id} failed ({error_code})."
+        _record_analysis_event(connection, case_id, event_type, completed_at, details)
+        return None if conflict else _get_case(connection, case_id)
+
+
+def _record_analysis_event(
+    connection: sqlite3.Connection, case_id: str, event_type: str, timestamp: str, details: str
+) -> None:
+    if len(details) > 2000:
+        details = details[:1999] + "…"
+    connection.execute(
+        """
+        INSERT INTO evidence_events (event_id, case_id, event_type, event_timestamp, details)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (str(uuid4()), case_id, event_type, timestamp, details),
+    )
 
 
 def verify_case(case_id: str) -> dict[str, Any] | None:
@@ -290,32 +338,19 @@ def get_case_events(case_id: str) -> list[dict[str, Any]] | None:
     return [dict(row) for row in rows]
 
 
-def record_analysis_replacement(case: dict[str, Any]) -> None:
-    """Record that a completed advisory result is about to be replaced."""
+def _record_analysis_replacement(
+    connection: sqlite3.Connection, case: dict[str, Any], attempt_id: str, timestamp: str
+) -> None:
+    """Record the result actually superseded in the current write transaction."""
     summary = case.get("summary") or "No summary was stored."
     details = (
-        "Completed analysis was replaced by a new provider run. "
+        f"Attempt {attempt_id} replaced the completed analysis. "
+        f"Prior attempt: {case.get('analysis_attempt_id') or 'not recorded'}. "
         f"Prior provider: {case.get('analysis_provider') or 'not recorded'}. "
         f"Prior risk level: {case.get('risk_level') or 'not recorded'}. "
         f"Prior summary: {summary}"
     )
-    if len(details) > 2000:
-        details = details[:1999] + "…"
-    with get_connection() as connection:
-        connection.execute(
-            """
-            INSERT INTO evidence_events (
-                event_id, case_id, event_type, event_timestamp, details
-            ) VALUES (?, ?, ?, ?, ?)
-            """,
-            (
-                str(uuid4()),
-                case["case_id"],
-                "ANALYSIS_REPLACED",
-                get_utc_timestamp(),
-                details,
-            ),
-        )
+    _record_analysis_event(connection, case["case_id"], "ANALYSIS_REPLACED", timestamp, details)
 
 
 def record_report(
