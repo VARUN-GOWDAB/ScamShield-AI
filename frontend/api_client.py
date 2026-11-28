@@ -51,18 +51,28 @@ class ScamShieldClient:
             raise ApiError(response.status_code, "Unexpected readiness response.")
         return payload
 
-    def analyze(self, evidence_type: str, content: str) -> dict[str, Any]:
+    def analyze(
+        self, evidence_type: str, content: str, *, acknowledge_external_ai: bool = False
+    ) -> dict[str, Any]:
+        payload = {"evidence_type": evidence_type, "content": content}
+        if acknowledge_external_ai:
+            payload["acknowledge_external_ai"] = True
         return self._json(
             "POST",
             "/api/v1/analyze",
-            json={"evidence_type": evidence_type, "content": content},
+            json=payload,
         )
 
-    def reanalyze(self, case_id: str, replace_completed: bool = False) -> dict[str, Any]:
+    def reanalyze(
+        self, case_id: str, replace_completed: bool = False, *, acknowledge_external_ai: bool = False
+    ) -> dict[str, Any]:
+        payload = {"replace_completed": replace_completed}
+        if acknowledge_external_ai:
+            payload["acknowledge_external_ai"] = True
         return self._json(
             "POST",
             f"/api/v1/cases/{case_id}/analyze",
-            json={"replace_completed": replace_completed},
+            json=payload,
         )
 
     def list_cases(self) -> list[dict[str, Any]]:
@@ -102,7 +112,7 @@ class ScamShieldClient:
         self, method: str, path: str, *, accept_unready: bool = False, **kwargs: Any
     ) -> requests.Response:
         headers = dict(kwargs.pop("headers", {}) or {})
-        if self.api_key:
+        if self.api_key and path.startswith("/api/v1/"):
             headers["X-API-Key"] = self.api_key
         timeout = kwargs.pop("timeout", self.timeout)
         try:
@@ -111,10 +121,13 @@ class ScamShieldClient:
                 f"{self.base_url}{path}",
                 headers=headers,
                 timeout=timeout,
+                allow_redirects=False,
                 **kwargs,
             )
         except requests.RequestException as error:
             raise ApiError(0, "The API could not be reached.") from error
+        if 300 <= response.status_code < 400:
+            raise ApiError(response.status_code, "Unexpected API redirect. Check the server configuration.")
         if response.status_code >= 400 and not (accept_unready and response.status_code == 503):
             message, case_id, code = _error_detail(response)
             raise ApiError(response.status_code, message, case_id, code)

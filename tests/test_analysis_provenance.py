@@ -36,7 +36,9 @@ def isolated_storage(tmp_path, monkeypatch):
 
 
 def _submit(client, content):
-    return client.post("/api/v1/analyze", json={"evidence_type": "EMAIL", "content": content})
+    return client.post("/api/v1/analyze", json={
+        "evidence_type": "EMAIL", "content": content, "acknowledge_external_ai": True
+    })
 
 
 def _pdf_text(data):
@@ -158,7 +160,9 @@ def test_lifecycle_and_reports_survive_restart(isolated_storage, monkeypatch):
         assert current["attempt_id"] != first["attempt_id"]
         with monkeypatch.context() as failing:
             failing.setattr(config, "AI_PROVIDER", "openai")
-            failure = client.post(base + "/analyze", json={"replace_completed": True})
+            failure = client.post(base + "/analyze", json={
+                "replace_completed": True, "acknowledge_external_ai": True
+            })
         assert failure.status_code == 503
         case = client.get(base).json()
         assert case["analysis_provenance"] == current
@@ -259,7 +263,7 @@ def test_openai_failures_are_sanitized_and_case_scoped(isolated_storage, monkeyp
         provider.return_value = SimpleNamespace(
             id=secret, model="reported-model", output_text=f"Broken body {secret}"
         )
-        assert client.post(path + "/analyze", json={}).status_code == 502
+        assert client.post(path + "/analyze", json={"acknowledge_external_ai": True}).status_code == 502
         history = client.get(path)
         assert secret not in history.text
         assert secret not in client.get(path + "/events").text
@@ -342,7 +346,7 @@ def test_frontend_renders_current_history_and_legacy(isolated_storage, monkeypat
         monkeypatch.setattr(config, "AI_PROVIDER", "mock")
         saved = client.post(f"/api/v1/cases/{case_id}/analyze", json={}).json()
 
-        def local_request(_session, method, url, *, timeout, **kwargs):
+        def local_request(_session, method, url, *, timeout, allow_redirects, **kwargs):
             return client.request(method, url, **kwargs)
 
         monkeypatch.setattr(requests.Session, "request", local_request)
@@ -360,12 +364,13 @@ def test_frontend_renders_current_history_and_legacy(isolated_storage, monkeypat
         assert saved["analysis_provenance"]["prompt_sha256"] in contents
         monkeypatch.setattr(config, "AI_PROVIDER", "openai")
         frontend.checkbox(key=f"replace-{case_id}").check().run()
-        frontend.button(key=f"retry-{case_id}").click().run()
+        frontend.button(key=f"retry-openai-{case_id}").click().run()
         assert not frontend.exception
         assert any("previous completed analysis was kept" in item.value for item in frontend.error)
         assert any("REPLACEMENT · FAILED" in item.value for item in frontend.text)
         assert client.post(
-            "/api/v1/cases/legacy/analyze", json={"replace_completed": True}
+            "/api/v1/cases/legacy/analyze",
+            json={"replace_completed": True, "acknowledge_external_ai": True}
         ).status_code == 503
         frontend.button(key="open-legacy").click().run()
         assert not frontend.exception

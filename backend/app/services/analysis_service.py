@@ -73,7 +73,7 @@ class AnalysisExecution:
 def _metadata_identifier(value: Any) -> str | None:
     if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_.:/-]{1,256}", value):
         return None
-    if config.OPENAI_API_KEY and config.OPENAI_API_KEY in value:
+    if any(key and key in value for key in (config.OPENAI_API_KEY, config.SCAMSHIELD_API_KEY)):
         return None
     return value
 
@@ -141,6 +141,7 @@ def _mock_output() -> dict[str, Any]:
 def _create_openai_client() -> OpenAI:
     return OpenAI(
         api_key=config.OPENAI_API_KEY,
+        base_url="https://api.openai.com/v1",
         timeout=REQUEST_TIMEOUT_SECONDS,
         max_retries=0,
     )

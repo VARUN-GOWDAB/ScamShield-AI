@@ -15,6 +15,7 @@ load_dotenv(ROOT / ".env")
 
 import streamlit as st
 
+from backend.app.config import protected_key_is_valid
 from frontend.api_client import ApiError, ScamShieldClient
 
 CONTENT_LIMIT = 20_000
@@ -85,10 +86,10 @@ def inject_styles() -> None:
     )
 
 
-def client_from_state() -> ScamShieldClient:
+def configured_client() -> ScamShieldClient:
     return ScamShieldClient(
-        base_url=st.session_state.api_url,
-        api_key=st.session_state.api_key,
+        base_url=os.getenv("SCAMSHIELD_API_URL", "http://127.0.0.1:8000"),
+        api_key=os.getenv("SCAMSHIELD_API_KEY", ""),
     )
 
 
@@ -138,7 +139,7 @@ def clear_report_download_state(case_id: str, report_id: str | None = None) -> N
 
 def show_api_error(error: ApiError) -> None:
     if error.status_code == 401:
-        st.error("API authentication failed. Check the API key in the sidebar.")
+        st.error("API authentication failed. Ask the operator to check the server-side API key.")
         return
     if error.status_code == 409 and error.code == "REPORT_INTEGRITY_FAILED":
         st.error(
@@ -182,7 +183,7 @@ def show_api_error(error: ApiError) -> None:
         )
 
 
-def sidebar() -> bool:
+def sidebar() -> tuple[bool, str | None]:
     st.sidebar.markdown('<div class="kicker">ScamShield AI</div>', unsafe_allow_html=True)
     st.sidebar.markdown("**Investigation workstation**")
     st.sidebar.caption("Advisory review of suspicious email, SMS, and advertisements.")
@@ -192,16 +193,9 @@ def sidebar() -> bool:
         key="view",
     )
     st.sidebar.divider()
-    st.sidebar.text_input("API URL", key="api_url")
-    st.sidebar.text_input(
-        "API key",
-        type="password",
-        key="api_key",
-        help="Leave this blank when the backend has no SCAMSHIELD_API_KEY.",
-    )
     st.sidebar.button("Recheck API readiness", key="recheck-readiness")
     try:
-        readiness = client_from_state().ready()
+        readiness = configured_client().ready()
     except ApiError as error:
         if error.status_code == 0:
             st.sidebar.error("Backend unreachable. Check the API URL and start the backend.")
@@ -209,7 +203,8 @@ def sidebar() -> bool:
             st.sidebar.error("API authentication failed. Check the API key.")
         else:
             st.sidebar.error("Unexpected API readiness response. Check the API URL and server logs.")
-        return False
+        return False, None
+    provider = readiness.get("provider")
     if readiness["status"] == "not_ready":
         st.sidebar.warning("Backend responding but not ready.")
         if readiness.get("database") == "schema_incomplete":
@@ -222,15 +217,17 @@ def sidebar() -> bool:
             st.sidebar.caption("Restore a writable report directory.")
         if readiness.get("provider_configuration") == "invalid":
             st.sidebar.caption("Check AI_PROVIDER and, for OpenAI, the key and model. Restart the API.")
-        return False
-    if readiness.get("provider") == "mock":
+        if "deployment" in readiness.get("issues", {}):
+            st.sidebar.caption("Check the server-side deployment settings and restart the API.")
+        return False, provider
+    if provider == "mock":
         st.sidebar.success("Backend ready in mock mode. No content assessment is performed.")
-        return True
-    if readiness.get("provider") == "openai":
+        return True, provider
+    if provider == "openai":
         st.sidebar.success("Backend ready. OpenAI is configured and live connectivity is unverified.")
-        return True
+        return True, provider
     st.sidebar.error("Unexpected API provider status. Check the API URL and server version.")
-    return False
+    return False, None
 
 
 def banner() -> None:
@@ -248,7 +245,15 @@ def banner() -> None:
     )
 
 
-def render_new_investigation(backend_ready: bool) -> None:
+def disclose_external_ai() -> None:
+    st.warning(
+        "OpenAI analysis sends the full evidence text and evidence type to OpenAI. "
+        "Use fictional evidence or content you are authorized to share. "
+        "Selecting the OpenAI action acknowledges this transfer."
+    )
+
+
+def render_new_investigation(backend_ready: bool, provider: str | None) -> None:
     st.markdown('<div class="kicker">New investigation</div>', unsafe_allow_html=True)
     st.header("Preserve and analyze content")
     banner()
@@ -270,7 +275,11 @@ def render_new_investigation(backend_ready: bool) -> None:
         placeholder="Paste the email, SMS, or advertisement exactly as received.",
     )
     st.caption(f"{len(content):,} / {CONTENT_LIMIT:,} characters")
-    if st.button("Preserve and analyze", type="primary", disabled=not backend_ready) and backend_ready:
+    external = provider == "openai"
+    if external:
+        disclose_external_ai()
+    label = "Acknowledge and send to OpenAI" if external else "Preserve and analyze"
+    if st.button(label, type="primary", disabled=not backend_ready) and backend_ready:
         stripped = content.strip()
         if not stripped:
             st.warning("Enter the evidence text before submitting.")
@@ -279,7 +288,9 @@ def render_new_investigation(backend_ready: bool) -> None:
             st.warning(f"Evidence must be {CONTENT_LIMIT:,} characters or fewer.")
             return
         try:
-            result = client_from_state().analyze(evidence_type, content)
+            result = configured_client().analyze(
+                evidence_type, content, acknowledge_external_ai=external
+            )
         except ApiError as error:
             show_api_error(error)
             return
@@ -324,12 +335,12 @@ def _write_list(title: str, items: list[str] | None) -> None:
         st.write(f"- {item}")
 
 
-def render_investigations() -> None:
+def render_investigations(provider: str | None) -> None:
     st.markdown('<div class="kicker">Investigations</div>', unsafe_allow_html=True)
     st.header("Preserved cases")
     banner()
     try:
-        cases = client_from_state().list_cases()
+        cases = configured_client().list_cases()
     except ApiError as error:
         show_api_error(error)
         return
@@ -383,7 +394,7 @@ def render_investigations() -> None:
 
     if st.session_state.selected_case_id:
         st.divider()
-        render_case(st.session_state.selected_case_id)
+        render_case(st.session_state.selected_case_id, provider)
 
 
 def render_analysis_provenance(case: dict) -> None:
@@ -428,8 +439,8 @@ def render_analysis_provenance(case: dict) -> None:
                 )
 
 
-def render_case(case_id: str) -> None:
-    api = client_from_state()
+def render_case(case_id: str, provider: str | None) -> None:
+    api = configured_client()
     try:
         case = api.get_case(case_id)
         events = api.events(case_id)
@@ -493,10 +504,15 @@ def render_case(case_id: str) -> None:
             key=f"replace-{case_id}",
             help="Keeps the original evidence. The previous advisory summary is recorded as an event.",
         )
-        if st.button("Run analysis again", key=f"retry-{case_id}"):
+        external = provider == "openai"
+        if external:
+            disclose_external_ai()
+        label = "Acknowledge and resend to OpenAI" if external else "Run analysis again"
+        retry_key = f"retry-openai-{case_id}" if external else f"retry-{case_id}"
+        if st.button(label, key=retry_key):
             try:
                 st.session_state[f"retry-{case_id}-result"] = api.reanalyze(
-                    case_id, replace_completed=replace_completed
+                    case_id, replace_completed=replace_completed, acknowledge_external_ai=external
                 )
                 st.rerun()
             except ApiError as error:
@@ -623,28 +639,38 @@ def render_about() -> None:
 
         Set `AI_PROVIDER=mock` for labeled placeholder results. Set
         `AI_PROVIDER=openai` with your own `OPENAI_API_KEY` and `OPENAI_MODEL`
-        when you want a live advisory reading. The browser never receives the
-        model key. Set `SCAMSHIELD_API_KEY` on the backend, and the same value
-        in the sidebar, before exposing the API beyond this machine.
+        when you want a live advisory reading. Each OpenAI action requires
+        acknowledgment before sending the evidence. Configure the API key on
+        the backend and Streamlit server. Use a trusted workstation or an
+        independently authenticated HTTPS proxy for access.
         """
     )
 
 
 def main() -> None:
-    st.session_state.setdefault(
-        "api_url", os.getenv("SCAMSHIELD_API_URL", "http://127.0.0.1:8000")
-    )
-    st.session_state.setdefault("api_key", os.getenv("SCAMSHIELD_API_KEY", ""))
+    mode = os.getenv("SCAMSHIELD_DEPLOYMENT_MODE", "local").strip().lower()
+    address = st.get_option("server.address")
+    if (
+        mode not in {"local", "protected", "container-internal"}
+        or (mode != "container-internal" and address not in {"127.0.0.1", "::1", "localhost"})
+        or not st.get_option("server.enableXsrfProtection")
+        or not st.get_option("server.enableCORS")
+    ):
+        st.error("Unsafe workstation configuration. Use loopback binding with XSRF and CORS enabled.")
+        return
+    if mode == "protected" and not protected_key_is_valid(os.getenv("SCAMSHIELD_API_KEY", "").strip()):
+        st.error("Protected mode requires a securely generated server-side API key.")
+        return
     st.session_state.setdefault("view", "New investigation")
     st.session_state.setdefault("selected_case_id", None)
     st.session_state.setdefault("draft_content", "")
     inject_styles()
-    backend_ready = sidebar()
+    backend_ready, provider = sidebar()
     view = st.session_state.view
     if view == "New investigation":
-        render_new_investigation(backend_ready)
+        render_new_investigation(backend_ready, provider)
     elif view == "Investigations":
-        render_investigations()
+        render_investigations(provider)
     else:
         render_about()
 

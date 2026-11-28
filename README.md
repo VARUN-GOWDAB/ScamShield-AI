@@ -71,7 +71,7 @@ The workstation is usable end to end.
 - Integrity verification and the forensic event history are available.
 - PDF reports are generated on request, stored under `reports/`, and hashed. The digest is stored in the database and is not embedded in the file. A download re-reads the stored PDF, recomputes its SHA-256, and returns bytes only when they match the recorded digest.
 - The Streamlit workstation submits evidence, reviews cases, verifies integrity, and downloads reports.
-- Optional `SCAMSHIELD_API_KEY` protects `/api/v1` routes. `/health` and `/health/ready` stay open for process checks.
+- A server-side `SCAMSHIELD_API_KEY` protects `/api/v1` routes when configured and is required in protected mode. `/health` and `/health/ready` stay open for process checks.
 
 Step-by-step commands, the first-run check, and troubleshooting are in [HOW_TO_RUN.md](HOW_TO_RUN.md).
 
@@ -89,7 +89,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 Start the API and the workstation in two terminals:
 
 ```powershell
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501
 ```
 
@@ -115,12 +115,14 @@ The `.env` file is for local configuration and is excluded from version control.
 
 To use the OpenAI API, set `AI_PROVIDER=openai`, set `OPENAI_API_KEY` to your own key, and set `OPENAI_MODEL` to a model available to your account that supports the Responses API structured output. The project does not choose a model for you. Only the backend calls the model. Never commit API keys.
 
+Every OpenAI analysis, retry, or replacement requires an explicit acknowledgment. In Streamlit, the OpenAI action follows the disclosure. Direct API clients must submit the JSON boolean `"acknowledge_external_ai": true` on each request. Missing acknowledgment returns `403` without sending evidence or creating an analysis attempt. The backend sends the full evidence text, evidence type, model selection, instructions, and output schema to OpenAI. It sets `store=false`, which does not establish the provider's retention policy. Use fictional or appropriately authorized evidence. Mock mode never sends evidence to an AI provider.
+
 Optional settings:
 
 - `DATABASE_PATH` and `REPORTS_DIR` override the default SQLite file and report directory.
-- `SCAMSHIELD_API_KEY`, when set, requires every `/api/v1` request to send the same value in `X-API-Key`. Put the same value in the workstation sidebar, or in `SCAMSHIELD_API_KEY` for the Streamlit process.
-- `SCAMSHIELD_API_URL` tells the workstation where the API is. The default is `http://127.0.0.1:8000`.
-- `LOG_LEVEL` controls backend logs. Logs record case and report identifiers, not evidence text or secrets.
+- `SCAMSHIELD_API_KEY` is configured on both servers. Direct clients send it in the `X-API-Key` header. The key and API destination are absent from browser widgets.
+- `SCAMSHIELD_API_URL` is a server-side setting. The default is `http://127.0.0.1:8000`. The workstation rejects backend redirects.
+- `LOG_LEVEL` controls sanitized application diagnostics. Use forensic events for case history. Default server logs omit request query strings, and provider HTTP debug logging is suppressed.
 - `CORS_ORIGINS` is a comma-separated list of browser origins. Leave it blank when only the Streamlit workstation is used.
 
 ## Docker
@@ -131,7 +133,16 @@ From the project root, with Docker Compose:
 docker compose up --build
 ```
 
-The API listens on port `8000` and the workstation on port `8501`. The database and PDF files persist in the `scamshield-data` volume. Set `OPENAI_API_KEY`, `OPENAI_MODEL`, and `AI_PROVIDER` in the shell or in a `.env` file beside `docker-compose.yml` before starting live analysis. Compose reads those names for substitution.
+The API and workstation publish host ports `8000` and `8501` on loopback. The services use a private Compose network to communicate. The database and PDF files persist in the `scamshield-data` volume. Compose is for local use. Avoid publishing either port on a non-loopback host address.
+
+## Deployment security
+
+- **Local mode** is the default for a trusted workstation. Keep both listeners on loopback. An optional API key protects direct API requests. Other local users or processes may be able to access loopback, so restrict local access to the workstation and storage.
+- **Protected mode** uses `SCAMSHIELD_DEPLOYMENT_MODE=protected` and a randomly generated 32-byte hex API secret. API startup rejects missing and obvious placeholder values. Interactive API documentation is disabled. Keep the API private and both application listeners on loopback. Place the workstation behind a reverse proxy that requires independent operator authentication for all paths and WebSocket upgrades, terminates HTTPS, and is the only network-facing listener. Restrict access with the host firewall. The application validates its own settings. Proxy authentication and TLS configuration must be verified separately.
+- **Storage** uses plaintext SQLite and PDFs. Use OS access restrictions and an encrypted volume, including protected backups, for sensitive deployments. New POSIX database and PDF files use owner-only access and new storage directories use owner-only modes. Windows uses inherited ACLs. Existing permissions were preserved. Store custom evidence and report locations outside the checkout and do not serve those directories through a proxy.
+- **Limits** allow 20,000 evidence characters and 256 KiB per API write body. Nonempty write bodies must use `application/json`. Oversized bodies return `413`, unsupported media types return `415`, and invalid evidence returns `422`. The case-list limit accepts 1–500 when specified. Use proxy timeouts and rate or concurrency limits for network deployment. The application has no rate limiter or per-user authorization.
+
+**Dependency review, 28 November 2026.** OSV was queried for the exact versions of 58 installed Python distributions. It returned six distinct advisories for pip 24.2 and no matches for the other submitted versions. These findings concern package installation, not request handling in the workstation. Use a trusted package index and update the installer to pip 26.2 or later before future installs. Application pins were unchanged. The review did not cover the Docker image, system packages, or undisclosed vulnerabilities. [OSV exact-version queries](https://google.github.io/osv.dev/post-v1-querybatch/) · [Latest fixed pip range among the matches](https://osv.dev/vulnerability/GHSA-qwm4-qh6w-59xr)
 
 ## API
 
@@ -213,7 +224,7 @@ When `SCAMSHIELD_API_KEY` is set, send it on every `/api/v1` request:
 X-API-Key: your-local-key
 ```
 
-Interactive documentation remains available without that header. The documented operations still require the key.
+Interactive documentation remains available in local mode. In protected mode, the documentation and schema routes are disabled.
 
 ## Forensic evidence handling
 
@@ -233,4 +244,4 @@ The bundled report fonts are DejaVu Sans and DejaVu Sans Mono. Their license is 
 
 ## Operational notes
 
-This is a single-operator local application. SQLite is the system of record. Run one API process against a given database file. Put a reverse proxy with TLS in front of the containers before exposing them beyond your own machine, and set `SCAMSHIELD_API_KEY`. The application does not provide user accounts, and it does not delete evidence through the API.
+This is a single-operator workstation. SQLite is the system of record. Run one API process against a given database file. The application provides neither user accounts nor API evidence deletion and is not a certified forensic platform.

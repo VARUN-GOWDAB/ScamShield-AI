@@ -1,6 +1,8 @@
 [server]
+address = "127.0.0.1"
 headless = true
 enableXsrfProtection = true
+enableCORS = true
 
 [browser]
 gatherUsageStats = false
@@ -15,3 +17,4 @@ font = "sans serif"
 
 [client]
 toolbarMode = "minimal"
+showErrorDetails = "none"

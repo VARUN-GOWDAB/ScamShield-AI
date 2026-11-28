@@ -36,6 +36,8 @@ def check_readiness() -> ReadyResponse:
         issues["report_storage"] = "Restore a writable report directory."
     if provider_issue:
         issues["provider"] = provider_issue
+    if issue := config.deployment_configuration_issue():
+        issues["deployment"] = issue
     return ReadyResponse(
         status="not_ready" if issues else "ok",
         database=database,

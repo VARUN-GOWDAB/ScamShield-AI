@@ -33,13 +33,28 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 def require_api_key(provided: str | None = Depends(api_key_header)) -> None:
     """Require the configured key. Open access remains the local default."""
     expected = config.SCAMSHIELD_API_KEY
-    if not expected:
+    if not expected and config.DEPLOYMENT_MODE != "protected":
         return
-    if provided is None or not hmac.compare_digest(provided, expected):
+    if not expected or provided is None or not hmac.compare_digest(
+        provided.encode("utf-8"), expected.encode("utf-8")
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="A valid X-API-Key header is required.",
         )
+
+
+def _prepare_analysis(acknowledged: bool) -> analysis_service.AnalysisExecution:
+    execution = analysis_service.prepare_execution()
+    if execution.provider == "openai" and not acknowledged:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "EXTERNAL_AI_ACKNOWLEDGMENT_REQUIRED",
+                "message": "Acknowledge that the evidence will be sent to OpenAI to continue.",
+            },
+        )
+    return execution
 
 
 def _analysis_message(provider: str) -> str:
@@ -84,11 +99,11 @@ def _download_filename(case_id: str, report_id: str) -> str:
 
 
 def _run_analysis(
-    case: dict, *, trigger: str = "INITIAL", replace_completed: bool = False
+    case: dict, execution: analysis_service.AnalysisExecution, *,
+    trigger: str = "INITIAL", replace_completed: bool = False
 ) -> CaseAnalysisResponse:
     """Execute one provider attempt without keeping a SQLite transaction open."""
     case_id = case["case_id"]
-    execution = analysis_service.prepare_execution()
     try:
         attempt_id = case_service.start_analysis(case_id, execution, get_utc_timestamp(), trigger)
     except sqlite3.Error:
@@ -188,11 +203,12 @@ def readiness_check(response: Response) -> ReadyResponse:
 )
 def create_investigation(request: AnalyzeRequest) -> CaseAnalysisResponse:
     """Preserve submitted evidence and analyze it with the configured provider."""
+    execution = _prepare_analysis(request.acknowledge_external_ai)
     case = case_service.create_case(
         evidence_type=request.evidence_type.value,
         original_content=request.content,
     )
-    return _run_analysis(case)
+    return _run_analysis(case, execution)
 
 
 @router.post(
@@ -214,7 +230,8 @@ def reanalyze_investigation(
     if case["analysis_status"] == "ANALYSIS_COMPLETED" and not request.replace_completed:
         raise _completed_analysis_conflict()
     trigger = "REPLACEMENT" if case["analysis_status"] == "ANALYSIS_COMPLETED" else "RETRY"
-    return _run_analysis(case, trigger=trigger, replace_completed=request.replace_completed)
+    execution = _prepare_analysis(request.acknowledge_external_ai)
+    return _run_analysis(case, execution, trigger=trigger, replace_completed=request.replace_completed)
 
 
 @router.get(

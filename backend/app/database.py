@@ -1,5 +1,6 @@
 """SQLite connection management and database initialization."""
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -34,7 +35,15 @@ def _database_uri(mode: str) -> str:
 def get_connection(*, initialize: bool = False) -> Iterator[sqlite3.Connection]:
     """Open existing storage. Only startup may create a database."""
     if initialize:
-        Path(config.DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
+        path = Path(config.DATABASE_PATH)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            try:
+                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            except FileExistsError:
+                pass
+            else:
+                os.close(descriptor)
     mode = "rwc" if initialize else "rw"
     connection = sqlite3.connect(_database_uri(mode), uri=True, timeout=5.0)
     try:

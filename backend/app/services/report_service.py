@@ -4,6 +4,7 @@ import hashlib
 import hmac
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 from uuid import uuid4
 
@@ -616,10 +617,13 @@ def render_pdf(document: ReportDocument) -> bytes:
 
 def resolve_report_path(filename: str) -> Path | None:
     """Resolve a stored report name inside the reports directory."""
-    if not filename or Path(filename).name != filename:
+    if not filename or any(character in filename for character in "/\\:\0"):
         return None
     root = Path(config.REPORTS_DIR).resolve()
-    path = (root / filename).resolve()
+    candidate = root / filename
+    if candidate.suffix.lower() != ".pdf" or candidate.is_symlink():
+        return None
+    path = candidate.resolve()
     if path.parent != root:
         return None
     return path
@@ -720,11 +724,17 @@ def read_verified_report(record: dict[str, Any]) -> bytes:
 def write_pdf(filename: str, pdf_bytes: bytes) -> Path:
     """Write a PDF atomically and return its path."""
     root = Path(config.REPORTS_DIR)
-    root.mkdir(parents=True, exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
     target = root / filename
-    temporary = target.with_suffix(".pdf.tmp")
-    temporary.write_bytes(pdf_bytes)
-    temporary.replace(target)
+    with NamedTemporaryFile(dir=root, suffix=".pdf.tmp", delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(pdf_bytes)
+            handle.close()
+            temporary.replace(target)
+        finally:
+            handle.close()
+            temporary.unlink(missing_ok=True)
     return target
 
 

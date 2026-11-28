@@ -114,7 +114,7 @@ try {
 
     $api = Start-LocalService $apiPidFile $apiLog @(
         "uvicorn", "backend.app.main:app",
-        "--host", "127.0.0.1", "--port", $ApiPort
+        "--host", "127.0.0.1", "--port", $ApiPort, "--no-access-log"
     )
     Wait-ForStartup $api "$ApiUrl/health/ready" "API" "$apiLog.err.log"
 

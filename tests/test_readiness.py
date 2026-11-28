@@ -223,9 +223,10 @@ def test_interrupted_attempt_allows_retry_after_restart(settings):
 
 
 def test_frontend_readiness_recovery_preserves_draft_and_protects_submission(client, monkeypatch):
+    monkeypatch.setenv("SCAMSHIELD_API_KEY", "")
     mode = "offline"
 
-    def local_request(_session, method, url, *, timeout, **kwargs):
+    def local_request(_session, method, url, *, timeout, allow_redirects, **kwargs):
         if mode == "offline":
             raise requests.ConnectionError("private transport error")
         if mode == "unexpected" and url.endswith("/health/ready"):
@@ -239,7 +240,9 @@ def test_frontend_readiness_recovery_preserves_draft_and_protects_submission(cli
     frontend = AppTest.from_file(str(ROOT / "frontend/app.py"), default_timeout=10).run()
 
     def submit():
-        return next(button for button in frontend.button if button.label == "Preserve and analyze")
+        return next(button for button in frontend.button if button.label in {
+            "Preserve and analyze", "Acknowledge and send to OpenAI",
+        })
 
     assert not frontend.exception
     assert any("Backend unreachable" in error.value for error in frontend.error)
@@ -257,9 +260,11 @@ def test_frontend_readiness_recovery_preserves_draft_and_protects_submission(cli
     assert any("live connectivity is unverified" in success.value for success in frontend.success)
     monkeypatch.setattr(config, "AI_PROVIDER", "mock")
     monkeypatch.setattr(config, "SCAMSHIELD_API_KEY", "fixture-key")
+    frontend.button(key="recheck-readiness").click().run()
     submit().click().run()
     assert any("authentication failed" in error.value for error in frontend.error)
-    frontend.text_input(key="api_key").set_value("fixture-key").run()
+    monkeypatch.setenv("SCAMSHIELD_API_KEY", "fixture-key")
+    frontend.button(key="recheck-readiness").click().run()
     assert not submit().proto.disabled
     submit().click().run()
     assert any("Evidence preserved" in success.value for success in frontend.success)

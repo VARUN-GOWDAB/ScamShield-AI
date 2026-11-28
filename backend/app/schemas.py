@@ -16,6 +16,7 @@ class EvidenceType(str, Enum):
 class AnalyzeRequest(BaseModel):
     evidence_type: EvidenceType
     content: str = Field(..., min_length=1, max_length=20_000)
+    acknowledge_external_ai: bool = Field(default=False, strict=True)
 
     @field_validator("content")
     def content_must_not_be_whitespace(cls, value: str) -> str:
@@ -142,6 +143,7 @@ class EvidenceEventResponse(BaseModel):
 
 class ReanalyzeRequest(BaseModel):
     replace_completed: bool = False
+    acknowledge_external_ai: bool = Field(default=False, strict=True)
 
 
 class ReportResponse(BaseModel):
