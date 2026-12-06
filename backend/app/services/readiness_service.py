@@ -28,6 +28,10 @@ def check_readiness() -> ReadyResponse:
     issues = {}
     if database == "schema_incomplete":
         issues["database"] = "Restart the API to apply migrations using the intended database."
+    elif database == "schema_future":
+        issues["database"] = "Use an application version compatible with the newer database schema."
+    elif database == "migration_required":
+        issues["database"] = "Restart the API to complete database migrations."
     elif database != "ok":
         issues["database"] = "Check that the intended SQLite database exists and is writable."
     if not evidence_ok:

@@ -7,10 +7,11 @@ from typing import Any
 
 import openai
 from openai import OpenAI
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from backend.app import config
-from backend.app.schemas import ScamAnalysis
+from backend.app.schemas import ScamAnalysis, AnalysisIndicator
+from backend.app.stored_data import StoredDataError
 from backend.app.services.forensic_service import generate_sha256
 
 REQUEST_TIMEOUT_SECONDS = 30.0
@@ -78,9 +79,9 @@ def _metadata_identifier(value: Any) -> str | None:
     return value
 
 
-def prepare_execution() -> AnalysisExecution:
+def prepare_execution(*, provider: str | None = None) -> AnalysisExecution:
     """Snapshot the same instruction configuration the provider call will use."""
-    provider = config.AI_PROVIDER.strip().lower()
+    provider = (config.AI_PROVIDER if provider is None else provider).strip().lower()
     if provider == "openai":
         instructions = {
             "instructions": ANALYSIS_INSTRUCTIONS,
@@ -241,13 +242,31 @@ def analysis_to_storage(result: ScamAnalysis) -> dict[str, Any]:
 def analysis_from_storage(row: dict[str, Any]) -> dict[str, Any]:
     """Decode JSON-backed analysis fields returned from SQLite."""
     case = dict(row)
+    enums = {
+        "evidence_type": {"EMAIL", "SMS", "ADVERTISEMENT"},
+        "risk_level": {"HIGH", "MEDIUM", "LOW", "INCONCLUSIVE"},
+        "analysis_status": {"PENDING_AI_ANALYSIS", "PENDING_AI_INTEGRATION",
+                            "ANALYSIS_COMPLETED", "ANALYSIS_FAILED"},
+    }
+    for field, allowed in enums.items():
+        value = case.get(field)
+        if value is None and field == "risk_level":
+            continue
+        if not isinstance(value, str) or value.strip().upper() not in allowed:
+            raise StoredDataError(str(case.get("case_id")), field)
+        case[field] = value.strip().upper()
+    if case["analysis_status"] == "PENDING_AI_INTEGRATION":
+        case["analysis_status"] = "PENDING_AI_ANALYSIS"
     for field in ("indicators", "recommended_actions", "limitations"):
         value = case.get(field)
         if value is None:
             case[field] = None
             continue
         try:
-            case[field] = json.loads(value)
-        except json.JSONDecodeError:
-            case[field] = None
+            decoded = json.loads(value)
+            adapter = TypeAdapter(list[AnalysisIndicator] if field == "indicators" else list[str])
+            adapter.validate_python(decoded, strict=True)
+            case[field] = decoded
+        except (ValueError, TypeError, ValidationError):
+            raise StoredDataError(str(case.get("case_id")), field) from None
     return case

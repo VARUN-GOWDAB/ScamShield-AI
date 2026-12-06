@@ -5,7 +5,9 @@ from typing import Any
 from uuid import uuid4
 
 from backend.app.database import get_connection
-from backend.app.schemas import ScamAnalysis
+from backend.app.schemas import ScamAnalysis, AnalysisAttemptResponse
+from pydantic import ValidationError
+from backend.app.stored_data import StoredDataError
 from backend.app.services.forensic_service import (
     generate_sha256,
     get_utc_timestamp,
@@ -19,6 +21,15 @@ from backend.app.services.analysis_service import (
 )
 
 ANALYSIS_PENDING = "PENDING_AI_ANALYSIS"
+
+
+def _validated_attempt(row: sqlite3.Row) -> dict[str, Any]:
+    attempt = dict(row)
+    try:
+        AnalysisAttemptResponse.model_validate(attempt)
+    except ValidationError:
+        raise StoredDataError(attempt["case_id"], "analysis_attempts") from None
+    return attempt
 
 
 def create_case(evidence_type: str, original_content: str) -> dict[str, Any]:
@@ -123,7 +134,9 @@ def _get_case(connection: sqlite3.Connection, case_id: str) -> dict[str, Any] | 
         """,
         (case_id, case["analysis_attempt_id"]),
     ).fetchone()
-    case["analysis_provenance"] = dict(attempt) if attempt is not None else None
+    if case["analysis_attempt_id"] and attempt is None:
+        raise StoredDataError(case_id, "analysis_attempt_id")
+    case["analysis_provenance"] = _validated_attempt(attempt) if attempt is not None else None
     return case
 
 
@@ -140,7 +153,7 @@ def get_case(case_id: str, *, include_attempts: bool = False) -> dict[str, Any] 
                 """,
                 (case_id,),
             )
-            case["analysis_attempts"] = [dict(attempt) for attempt in attempts]
+            case["analysis_attempts"] = [_validated_attempt(attempt) for attempt in attempts]
     return case
 
 

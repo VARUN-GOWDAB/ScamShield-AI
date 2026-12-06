@@ -135,11 +135,69 @@ docker compose up --build
 
 The API and workstation publish host ports `8000` and `8501` on loopback. The services use a private Compose network to communicate. The database and PDF files persist in the `scamshield-data` volume. Compose is for local use. Avoid publishing either port on a non-loopback host address.
 
+## Database migrations
+
+SQLite records the schema version in `PRAGMA user_version`. Version 0 is an unversioned database. Migration 1 adopts the existing additive schema upgrades, including provenance and report metadata. Migration 2 validates legacy case enum and JSON fields before enabling validated reads. New databases run the full migration sequence. Startup holds `BEGIN IMMEDIATE` while reading the version, applying changes, validating the schema, and updating the marker. Supported SQLite DDL and the marker roll back together on failure. Concurrent startup serializes through SQLite's write lock. A busy startup can time out after five seconds and can be retried.
+
+Migration 3 adds a durable retention file-cleanup queue. New databases apply all three migrations.
+
+## Evidence protection and operator storage commands
+
+Sensitive data includes SQLite original evidence, advisory analysis, quoted indicators, forensic events, provenance, and report metadata, as well as generated PDFs and backup bundles. Application logs omit evidence and secrets, but diagnostic logs and proxy logs still need restricted access and an operator retention policy. Existing plaintext copies, old backups, OS swap, crash dumps, and exported downloads also need protection.
+
+The optional encrypted storage mode uses the standard `cryptography` Fernet authenticated-encryption implementation. Set `SCAMSHIELD_STORAGE_ENCRYPTION=on` and supply a Fernet key through `SCAMSHIELD_STORAGE_KEY` in restricted server environment configuration on the backend. Generate the key privately using `Fernet.generate_key()`. Keep a separately protected recovery copy in an operator-controlled secret store. A lost key makes recovery impossible. The application does not escrow keys.
+
+In this small-database mode, SQLite is decrypted into process memory for each operation. Updates serialize the complete image, encrypt it, and atomically replace the stored image. A bounded OS file lock serializes encrypted database access across processes. Report files are individually encrypted. Plaintext hashes still describe the original evidence and original PDF bytes. Download decrypts, verifies SHA-256, and returns the same verified buffer. The mode requires enough RAM for the full database and backup. It is intended for a small single-operator demonstration and does not provide SQLCipher compatibility. OS encrypted volumes remain necessary for swap, crash dumps, logs, and filesystem metadata. Existing plaintext mode remains available.
+
+**Run storage commands with the application stopped.** The database backup API creates a consistent snapshot, while offline operation keeps the snapshot and its referenced report files stable together. Commands use the configured `DATABASE_PATH`, `REPORTS_DIR`, and key. Do not place secrets in command-line arguments.
+
+```powershell
+# Snapshot and reports are encrypted together, even when the source is plaintext.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli backup C:\private-backups\casework.ssb
+# Authenticate, check every checksum, SQLite integrity, evidence hashes, and PDF hashes.
+# Restore publishes a new encrypted destination only after all validation succeeds.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli restore C:\restored-casework --source C:\private-backups\casework.ssb
+# Copy a stopped plaintext installation into a new encrypted directory.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli migrate C:\encrypted-casework
+# Dry run. Empty retention configuration disables selection by default.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli retention --days 90
+# Explicitly delete eligible case records and schedule their report-file cleanup.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli retention --days 90 --execute
+```
+
+Migration and restore leave the source in place. Point `DATABASE_PATH` to the new destination's `cases.sqlite3`, `REPORTS_DIR` to its `reports`, and enable encryption before restarting. Validate the installation before removing plaintext originals through an approved operator process. Missing or incorrect keys fail explicitly. Storage commands require a key even for plaintext source backups. Symlink reports and mismatched or missing baseline files block backup.
+
+For rotation, configure the old key in `SCAMSHIELD_STORAGE_KEY` and a new key in `SCAMSHIELD_NEW_STORAGE_KEY`, then invoke `storage_cli rotate NEW_DIRECTORY`. Switch paths and key after verifying the new copy. Old encrypted copies and backups still require their old key. Restore an old backup using its original key, then rotate the restored installation. Rotation never rewrites the original installation.
+
+Backups contain an encrypted ZIP with a SQLite snapshot, required reports, and a SHA-256 manifest. The bundle's authenticated encryption detects changes before extraction. Restore checks member names and contents and writes only to a new directory. A partial or tampered backup is rejected. Backup destination files must be new. Protect backups separately and test recovery periodically.
+
+Retention selects whole cases by their UTC creation timestamp, including attempts and forensic events. A dry run prints selected case IDs and report names. Explicit execution commits record removal and cleanup intents together. File unlink failure leaves encrypted garbage with a durable cleanup entry. Repeat the explicit command to retry queued files, including already missing files. There are no automatic deletions, and backups are retained independently. Deletion is not secure erasure and does not remove old backups or snapshots. Interrupted analysis attempts do not automatically exempt a case. Review the dry run and stop services first.
+
+### External signatures and anchoring design proposal
+
+External signing is a proposed control. Hash the encrypted backup bundle with SHA-256 and sign a manifest containing that hash, the creation timestamp, schema version, and operator-approved case IDs with an offline signing key held outside this workstation. Send the signed manifest hash to an independent timestamp or append-only anchoring service. Keep the signing public key and anchor receipt in a separate trusted location.
+
+Verification retrieves the trusted public key and anchor receipt, verifies the signature and anchor inclusion, recomputes the bundle hash, then authenticates/decrypts the bundle and performs restore checks. This assumes uncompromised signing-key custody, trustworthy public-key distribution, and a reliable external anchor. It detects later modification relative to the anchored bundle. It does not establish the truth of AI conclusions or original evidence collection. No signature, external timestamping, or anchoring service is implemented.
+
+Startup rejects a version newer than the application supports. Readiness reports `migration_required`, `schema_future`, or `schema_incomplete` as appropriate. It checks version and structure without scanning every record on each request. Versioned databases are validated when records are read. Malformed case data returns HTTP 409 with `INVALID_STORED_RECORD`, the case ID, and the affected field. Malformed attempt metadata is identified as `analysis_attempts`. Migration diagnostics also identify invalid case records. Original field values and evidence are omitted from diagnostics.
+
+Recognized enum strings tolerate surrounding whitespace and case differences in the read representation. The historical `PENDING_AI_INTEGRATION` status is presented as `PENDING_AI_ANALYSIS`. Stored values are preserved. Null legacy analysis fields remain unavailable. Non-null analysis JSON must contain arrays with the expected indicator or string element types. Unknown enum values, invalid JSON, and wrong JSON shapes require operator review. Migration stops without guessing replacements. Back up the database and associated reports before an upgrade, and investigate affected records using restricted local tools.
+
+Verification from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pip install -r requirements-smoke.txt
+.\.venv\Scripts\python.exe scripts/smoke_test.py --browser-channel chrome
+```
+
+The browser command uses an installed Chrome. CI installs Playwright Chromium and runs the smoke command without a channel override.
+
 ## Deployment security
 
 - **Local mode** is the default for a trusted workstation. Keep both listeners on loopback. An optional API key protects direct API requests. Other local users or processes may be able to access loopback, so restrict local access to the workstation and storage.
 - **Protected mode** uses `SCAMSHIELD_DEPLOYMENT_MODE=protected` and a randomly generated 32-byte hex API secret. API startup rejects missing and obvious placeholder values. Interactive API documentation is disabled. Keep the API private and both application listeners on loopback. Place the workstation behind a reverse proxy that requires independent operator authentication for all paths and WebSocket upgrades, terminates HTTPS, and is the only network-facing listener. Restrict access with the host firewall. The application validates its own settings. Proxy authentication and TLS configuration must be verified separately.
-- **Storage** uses plaintext SQLite and PDFs. Use OS access restrictions and an encrypted volume, including protected backups, for sensitive deployments. New POSIX database and PDF files use owner-only access and new storage directories use owner-only modes. Windows uses inherited ACLs. Existing permissions were preserved. Store custom evidence and report locations outside the checkout and do not serve those directories through a proxy.
+- **Storage** uses plaintext SQLite and PDFs by default, with an optional authenticated encryption mode described above. Use OS access restrictions and an encrypted volume, including protected backups, for sensitive deployments. New POSIX database and PDF files use owner-only access and new storage directories use owner-only modes. Windows uses inherited ACLs. Existing permissions were preserved. Store custom evidence and report locations outside the checkout and do not serve those directories through a proxy.
 - **Limits** allow 20,000 evidence characters and 256 KiB per API write body. Nonempty write bodies must use `application/json`. Oversized bodies return `413`, unsupported media types return `415`, and invalid evidence returns `422`. The case-list limit accepts 1–500 when specified. Use proxy timeouts and rate or concurrency limits for network deployment. The application has no rate limiter or per-user authorization.
 
 **Dependency review, 28 November 2026.** OSV was queried for the exact versions of 58 installed Python distributions. It returned six distinct advisories for pip 24.2 and no matches for the other submitted versions. These findings concern package installation, not request handling in the workstation. Use a trusted package index and update the installer to pip 26.2 or later before future installs. Application pins were unchanged. The review did not cover the Docker image, system packages, or undisclosed vulnerabilities. [OSV exact-version queries](https://google.github.io/osv.dev/post-v1-querybatch/) · [Latest fixed pip range among the matches](https://osv.dev/vulnerability/GHSA-qwm4-qh6w-59xr)

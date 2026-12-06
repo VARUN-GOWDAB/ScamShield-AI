@@ -17,6 +17,8 @@ from backend.app import config
 from backend.app.database import initialize_database
 from backend.app.request_limits import LimitRequestBody
 from backend.app.routes import router
+from backend.app.stored_data import StoredDataError
+from backend.app.protected_storage import StorageProtectionError
 
 logger = logging.getLogger("scamshield")
 
@@ -123,6 +125,21 @@ def create_app() -> FastAPI:
                 "code": "DATABASE_UNAVAILABLE",
             }},
         )
+
+    @application.exception_handler(StoredDataError)
+    async def invalid_stored_record(_: Request, exc: StoredDataError) -> JSONResponse:
+        logger.error("Invalid stored case record field=%s", exc.field)
+        return JSONResponse(status_code=409, content={"detail": {
+            "code": "INVALID_STORED_RECORD", "case_id": exc.record_id,
+            "field": exc.field, "message": "Stored case data needs operator review.",
+        }})
+
+    @application.exception_handler(StorageProtectionError)
+    async def protection_unavailable(_: Request, exc: StorageProtectionError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": {
+            "code": "STORAGE_PROTECTION_UNAVAILABLE",
+            "message": "Protected storage could not be opened. Check the configured key and storage.",
+        }})
 
     @application.exception_handler(RequestValidationError)
     async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:

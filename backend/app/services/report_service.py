@@ -25,6 +25,7 @@ from reportlab.platypus import (
 )
 
 from backend.app import config
+from backend.app import protected_storage as protected
 from backend.app.services import case_service
 from backend.app.services.forensic_service import get_utc_timestamp
 
@@ -669,7 +670,7 @@ def read_verified_report(record: dict[str, Any]) -> bytes:
             )
             raise ReportIntegrityError("UNAVAILABLE", message, recorded_value)
 
-        data = path.read_bytes()
+        data = protected.read(path)
     except FileNotFoundError as error:
         case_service.record_report_verification(
             case_id,
@@ -726,6 +727,9 @@ def write_pdf(filename: str, pdf_bytes: bytes) -> Path:
     root = Path(config.REPORTS_DIR)
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     target = root / filename
+    if protected.enabled():
+        protected.atomic_write(target, protected.seal(pdf_bytes))
+        return target
     with NamedTemporaryFile(dir=root, suffix=".pdf.tmp", delete=False) as handle:
         temporary = Path(handle.name)
         try:

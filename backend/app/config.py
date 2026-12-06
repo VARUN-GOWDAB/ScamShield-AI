@@ -26,6 +26,9 @@ def _path_from_env(name: str, default: Path) -> Path:
 
 DATABASE_PATH = _path_from_env("DATABASE_PATH", PROJECT_ROOT / "storage" / "scamshield.db")
 REPORTS_DIR = _path_from_env("REPORTS_DIR", PROJECT_ROOT / "reports")
+STORAGE_ENCRYPTION = os.getenv("SCAMSHIELD_STORAGE_ENCRYPTION", "off").strip().lower()
+STORAGE_KEY = os.getenv("SCAMSHIELD_STORAGE_KEY", "")
+RETENTION_DAYS = os.getenv("SCAMSHIELD_RETENTION_DAYS", "")
 SCAMSHIELD_API_KEY = os.getenv("SCAMSHIELD_API_KEY", "").strip()
 DEPLOYMENT_MODE = os.getenv("SCAMSHIELD_DEPLOYMENT_MODE", "local").strip().lower()
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip() or "INFO"
