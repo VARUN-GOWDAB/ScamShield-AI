@@ -67,10 +67,11 @@ The workstation is usable end to end.
 - Evidence is preserved with its SHA-256 baseline and UTC collection time before analysis runs.
 - Failed analysis keeps the evidence, records `ANALYSIS_FAILED`, and can be run again.
 - A completed advisory result is kept unless a replacement is explicitly requested. The prior summary is recorded as an event.
+- Analysis attempt history records provider and instruction metadata, timing, and sanitized outcomes. The case identifies the attempt that produced its current advisory result.
 - Integrity verification and the forensic event history are available.
-- PDF reports are generated on request, stored under `reports/`, and hashed. The digest is stored in the database and is not embedded in the file.
+- PDF reports are generated on request, stored under `reports/`, and hashed. The digest is stored in the database and is not embedded in the file. A download re-reads the stored PDF, recomputes its SHA-256, and returns bytes only when they match the recorded digest.
 - The Streamlit workstation submits evidence, reviews cases, verifies integrity, and downloads reports.
-- Optional `SCAMSHIELD_API_KEY` protects `/api/v1` routes. `/health` and `/health/ready` stay open for process checks.
+- A server-side `SCAMSHIELD_API_KEY` protects `/api/v1` routes when configured and is required in protected mode. `/health` and `/health/ready` stay open for process checks.
 
 Step-by-step commands, the first-run check, and troubleshooting are in [HOW_TO_RUN.md](HOW_TO_RUN.md).
 
@@ -81,15 +82,14 @@ Run these commands in PowerShell from the project root:
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-Copy-Item .env.example .env
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Start the API and the workstation in two terminals:
 
 ```powershell
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501
 ```
 
@@ -98,6 +98,8 @@ Or start both with:
 ```powershell
 .\scripts\start.ps1
 ```
+
+The launcher waits for API readiness before starting Streamlit. It uses the existing virtual environment and preserves configuration files. Keep its terminal open and press Ctrl+C to stop both processes. See [HOW_TO_RUN.md](HOW_TO_RUN.md) for port overrides and troubleshooting.
 
 - Workstation: `http://127.0.0.1:8501`
 - API docs: `http://127.0.0.1:8000/docs`
@@ -113,12 +115,14 @@ The `.env` file is for local configuration and is excluded from version control.
 
 To use the OpenAI API, set `AI_PROVIDER=openai`, set `OPENAI_API_KEY` to your own key, and set `OPENAI_MODEL` to a model available to your account that supports the Responses API structured output. The project does not choose a model for you. Only the backend calls the model. Never commit API keys.
 
+Every OpenAI analysis, retry, or replacement requires an explicit acknowledgment. In Streamlit, the OpenAI action follows the disclosure. Direct API clients must submit the JSON boolean `"acknowledge_external_ai": true` on each request. Missing acknowledgment returns `403` without sending evidence or creating an analysis attempt. The backend sends the full evidence text, evidence type, model selection, instructions, and output schema to OpenAI. It sets `store=false`, which does not establish the provider's retention policy. Use fictional or appropriately authorized evidence. Mock mode never sends evidence to an AI provider.
+
 Optional settings:
 
 - `DATABASE_PATH` and `REPORTS_DIR` override the default SQLite file and report directory.
-- `SCAMSHIELD_API_KEY`, when set, requires every `/api/v1` request to send the same value in `X-API-Key`. Put the same value in the workstation sidebar, or in `SCAMSHIELD_API_KEY` for the Streamlit process.
-- `SCAMSHIELD_API_URL` tells the workstation where the API is. The default is `http://127.0.0.1:8000`.
-- `LOG_LEVEL` controls backend logs. Logs record case and report identifiers, not evidence text or secrets.
+- `SCAMSHIELD_API_KEY` is configured on both servers. Direct clients send it in the `X-API-Key` header. The key and API destination are absent from browser widgets.
+- `SCAMSHIELD_API_URL` is a server-side setting. The default is `http://127.0.0.1:8000`. The workstation rejects backend redirects.
+- `LOG_LEVEL` controls sanitized application diagnostics. Use forensic events for case history. Default server logs omit request query strings, and provider HTTP debug logging is suppressed.
 - `CORS_ORIGINS` is a comma-separated list of browser origins. Leave it blank when only the Streamlit workstation is used.
 
 ## Docker
@@ -129,7 +133,74 @@ From the project root, with Docker Compose:
 docker compose up --build
 ```
 
-The API listens on port `8000` and the workstation on port `8501`. The database and PDF files persist in the `scamshield-data` volume. Set `OPENAI_API_KEY`, `OPENAI_MODEL`, and `AI_PROVIDER` in the shell or in a `.env` file beside `docker-compose.yml` before starting live analysis. Compose reads those names for substitution.
+The API and workstation publish host ports `8000` and `8501` on loopback. The services use a private Compose network to communicate. The database and PDF files persist in the `scamshield-data` volume. Compose is for local use. Avoid publishing either port on a non-loopback host address.
+
+## Database migrations
+
+SQLite records the schema version in `PRAGMA user_version`. Version 0 is an unversioned database. Migration 1 adopts the existing additive schema upgrades, including provenance and report metadata. Migration 2 validates legacy case enum and JSON fields before enabling validated reads. New databases run the full migration sequence. Startup holds `BEGIN IMMEDIATE` while reading the version, applying changes, validating the schema, and updating the marker. Supported SQLite DDL and the marker roll back together on failure. Concurrent startup serializes through SQLite's write lock. A busy startup can time out after five seconds and can be retried.
+
+Migration 3 adds a durable retention file-cleanup queue. New databases apply all three migrations.
+
+## Evidence protection and operator storage commands
+
+Sensitive data includes SQLite original evidence, advisory analysis, quoted indicators, forensic events, provenance, and report metadata, as well as generated PDFs and backup bundles. Application logs omit evidence and secrets, but diagnostic logs and proxy logs still need restricted access and an operator retention policy. Existing plaintext copies, old backups, OS swap, crash dumps, and exported downloads also need protection.
+
+The optional encrypted storage mode uses the standard `cryptography` Fernet authenticated-encryption implementation. Set `SCAMSHIELD_STORAGE_ENCRYPTION=on` and supply a Fernet key through `SCAMSHIELD_STORAGE_KEY` in restricted server environment configuration on the backend. Generate the key privately using `Fernet.generate_key()`. Keep a separately protected recovery copy in an operator-controlled secret store. A lost key makes recovery impossible. The application does not escrow keys.
+
+In this small-database mode, SQLite is decrypted into process memory for each operation. Updates serialize the complete image, encrypt it, and atomically replace the stored image. A bounded OS file lock serializes encrypted database access across processes. Report files are individually encrypted. Plaintext hashes still describe the original evidence and original PDF bytes. Download decrypts, verifies SHA-256, and returns the same verified buffer. The mode requires enough RAM for the full database and backup. It is intended for a small single-operator demonstration and does not provide SQLCipher compatibility. OS encrypted volumes remain necessary for swap, crash dumps, logs, and filesystem metadata. Existing plaintext mode remains available.
+
+**Run storage commands with the application stopped.** The database backup API creates a consistent snapshot, while offline operation keeps the snapshot and its referenced report files stable together. Commands use the configured `DATABASE_PATH`, `REPORTS_DIR`, and key. Do not place secrets in command-line arguments.
+
+```powershell
+# Snapshot and reports are encrypted together, even when the source is plaintext.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli backup C:\private-backups\casework.ssb
+# Authenticate, check every checksum, SQLite integrity, evidence hashes, and PDF hashes.
+# Restore publishes a new encrypted destination only after all validation succeeds.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli restore C:\restored-casework --source C:\private-backups\casework.ssb
+# Copy a stopped plaintext installation into a new encrypted directory.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli migrate C:\encrypted-casework
+# Dry run. Empty retention configuration disables selection by default.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli retention --days 90
+# Explicitly delete eligible case records and schedule their report-file cleanup.
+.\.venv\Scripts\python.exe -m backend.app.storage_cli retention --days 90 --execute
+```
+
+Migration and restore leave the source in place. Point `DATABASE_PATH` to the new destination's `cases.sqlite3`, `REPORTS_DIR` to its `reports`, and enable encryption before restarting. Validate the installation before removing plaintext originals through an approved operator process. Missing or incorrect keys fail explicitly. Storage commands require a key even for plaintext source backups. Symlink reports and mismatched or missing baseline files block backup.
+
+For rotation, configure the old key in `SCAMSHIELD_STORAGE_KEY` and a new key in `SCAMSHIELD_NEW_STORAGE_KEY`, then invoke `storage_cli rotate NEW_DIRECTORY`. Switch paths and key after verifying the new copy. Old encrypted copies and backups still require their old key. Restore an old backup using its original key, then rotate the restored installation. Rotation never rewrites the original installation.
+
+Backups contain an encrypted ZIP with a SQLite snapshot, required reports, and a SHA-256 manifest. The bundle's authenticated encryption detects changes before extraction. Restore checks member names and contents and writes only to a new directory. A partial or tampered backup is rejected. Backup destination files must be new. Protect backups separately and test recovery periodically.
+
+Retention selects whole cases by their UTC creation timestamp, including attempts and forensic events. A dry run prints selected case IDs and report names. Explicit execution commits record removal and cleanup intents together. File unlink failure leaves encrypted garbage with a durable cleanup entry. Repeat the explicit command to retry queued files, including already missing files. There are no automatic deletions, and backups are retained independently. Deletion is not secure erasure and does not remove old backups or snapshots. Interrupted analysis attempts do not automatically exempt a case. Review the dry run and stop services first.
+
+### External signatures and anchoring design proposal
+
+External signing is a proposed control. Hash the encrypted backup bundle with SHA-256 and sign a manifest containing that hash, the creation timestamp, schema version, and operator-approved case IDs with an offline signing key held outside this workstation. Send the signed manifest hash to an independent timestamp or append-only anchoring service. Keep the signing public key and anchor receipt in a separate trusted location.
+
+Verification retrieves the trusted public key and anchor receipt, verifies the signature and anchor inclusion, recomputes the bundle hash, then authenticates/decrypts the bundle and performs restore checks. This assumes uncompromised signing-key custody, trustworthy public-key distribution, and a reliable external anchor. It detects later modification relative to the anchored bundle. It does not establish the truth of AI conclusions or original evidence collection. No signature, external timestamping, or anchoring service is implemented.
+
+Startup rejects a version newer than the application supports. Readiness reports `migration_required`, `schema_future`, or `schema_incomplete` as appropriate. It checks version and structure without scanning every record on each request. Versioned databases are validated when records are read. Malformed case data returns HTTP 409 with `INVALID_STORED_RECORD`, the case ID, and the affected field. Malformed attempt metadata is identified as `analysis_attempts`. Migration diagnostics also identify invalid case records. Original field values and evidence are omitted from diagnostics.
+
+Recognized enum strings tolerate surrounding whitespace and case differences in the read representation. The historical `PENDING_AI_INTEGRATION` status is presented as `PENDING_AI_ANALYSIS`. Stored values are preserved. Null legacy analysis fields remain unavailable. Non-null analysis JSON must contain arrays with the expected indicator or string element types. Unknown enum values, invalid JSON, and wrong JSON shapes require operator review. Migration stops without guessing replacements. Back up the database and associated reports before an upgrade, and investigate affected records using restricted local tools.
+
+Verification from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pip install -r requirements-smoke.txt
+.\.venv\Scripts\python.exe scripts/smoke_test.py --browser-channel chrome
+```
+
+The browser command uses an installed Chrome. CI installs Playwright Chromium and runs the smoke command without a channel override.
+
+## Deployment security
+
+- **Local mode** is the default for a trusted workstation. Keep both listeners on loopback. An optional API key protects direct API requests. Other local users or processes may be able to access loopback, so restrict local access to the workstation and storage.
+- **Protected mode** uses `SCAMSHIELD_DEPLOYMENT_MODE=protected` and a randomly generated 32-byte hex API secret. API startup rejects missing and obvious placeholder values. Interactive API documentation is disabled. Keep the API private and both application listeners on loopback. Place the workstation behind a reverse proxy that requires independent operator authentication for all paths and WebSocket upgrades, terminates HTTPS, and is the only network-facing listener. Restrict access with the host firewall. The application validates its own settings. Proxy authentication and TLS configuration must be verified separately.
+- **Storage** uses plaintext SQLite and PDFs by default, with an optional authenticated encryption mode described above. Use OS access restrictions and an encrypted volume, including protected backups, for sensitive deployments. New POSIX database and PDF files use owner-only access and new storage directories use owner-only modes. Windows uses inherited ACLs. Existing permissions were preserved. Store custom evidence and report locations outside the checkout and do not serve those directories through a proxy.
+- **Limits** allow 20,000 evidence characters and 256 KiB per API write body. Nonempty write bodies must use `application/json`. Oversized bodies return `413`, unsupported media types return `415`, and invalid evidence returns `422`. The case-list limit accepts 1–500 when specified. Use proxy timeouts and rate or concurrency limits for network deployment. The application has no rate limiter or per-user authorization.
+
+**Dependency review, 28 November 2026.** OSV was queried for the exact versions of 58 installed Python distributions. It returned six distinct advisories for pip 24.2 and no matches for the other submitted versions. These findings concern package installation, not request handling in the workstation. Use a trusted package index and update the installer to pip 26.2 or later before future installs. Application pins were unchanged. The review did not cover the Docker image, system packages, or undisclosed vulnerabilities. [OSV exact-version queries](https://google.github.io/osv.dev/post-v1-querybatch/) · [Latest fixed pip range among the matches](https://osv.dev/vulnerability/GHSA-qwm4-qh6w-59xr)
 
 ## API
 
@@ -164,19 +235,46 @@ Content-Type: application/json
 
 A completed case returns `409 Conflict` unless the body is `{"replace_completed": true}`. Replacement records the previous provider, risk level, and summary, then stores the new advisory result. The original evidence and its digest are not changed. The workstation explains this with the "Replace a completed analysis" control.
 
+### Analysis provenance
+
+`GET /api/v1/cases/{case_id}` includes `analysis_attempts` in start order and `analysis_provenance` for the currently displayed result. Successful analysis and retry responses also include `analysis_provenance`. Case responses include a nullable `analysis_attempt_id` that points to the producing attempt. Analysis failure responses retain `detail.message` and `detail.case_id` and include `detail.attempt_id` when the failure is recorded. Access uses the existing case routes and API-key protection.
+
+| Attempt field | Type | Meaning |
+| --- | --- | --- |
+| `attempt_id`, `case_id` | Strings | Unique attempt UUID and associated investigation ID |
+| `provider` | String | `mock`, `openai`, or `unconfigured` |
+| `configured_model` | Nullable string | Model selected in application configuration |
+| `reported_model`, `provider_response_id` | Nullable strings | Identifiers returned by the provider, when available |
+| `prompt_version`, `prompt_sha256` | Nullable strings | Instruction version and SHA-256 hex digest for that execution |
+| `trigger` | String | `INITIAL`, `RETRY`, or `REPLACEMENT` |
+| `started_at`, `completed_at` | UTC ISO 8601 timestamps | Attempt initiation and provider execution completion. Completion is null while unfinished. |
+| `duration_ms` | Nullable integer | Monotonic elapsed milliseconds around provider execution, including local response validation. SQLite writes are excluded. |
+| `status` | String | `RUNNING`, `SUCCEEDED`, or `FAILED` |
+| `error_code` | Nullable string | Sanitized classification such as `TIMEOUT`, `INVALID_RESPONSE`, or `RESULT_CONFLICT` |
+
+The OpenAI fingerprint hashes UTF-8 JSON built from the actual instruction string, strict structured-output format and schema, output token limit, and tool list. Key order is preserved so changes to the requested schema's property order affect the digest. Update `ANALYSIS_PROMPT_VERSION` when changing those instructions or constraints. Mock mode fingerprints the deterministic local placeholder output, uses `local-mock-v1` as its instruction version, and has no model or provider response ID. The fingerprint excludes evidence, model IDs, credentials, transport settings, and provider output. It helps compare instruction configurations. Provider or model behavior can still vary for identical fingerprints.
+
+SQLite startup adds an indexed `analysis_attempts` table and a nullable result pointer to `cases`. Initialization is repeatable and leaves existing case, evidence, and report records in place. Legacy results have null provenance and no fabricated attempts. A run is recorded as `RUNNING` before its provider is called. Its result, terminal provenance, and forensic completion or failure event are then saved together. A crash or uncommitted finalization can leave a `RUNNING` attempt with no terminal data. These attempts remain visible and can be followed by a new retry or explicit replacement without being treated as successful.
+
+Retries and replacements preserve prior attempts. Only a successful replacement changes the producing pointer. Forensic completion, failure, and replacement events reference the corresponding attempt IDs. The attempt table stores execution metadata and omits request payloads, evidence text, and raw provider exceptions. New PDFs show provenance for the advisory result they contain. Previously issued PDFs and their recorded digests are preserved. Provenance traces the execution of an advisory result. Evidence hashes and PDF hashes separately verify stored bytes against their baselines.
+
 Other case routes:
 
 - `GET /api/v1/cases` lists cases, newest first. Optional `limit` (1–500) and `offset` page the list.
 - `GET /api/v1/cases/{case_id}` returns one case, including the stored text.
 - `POST /api/v1/cases/{case_id}/verify-integrity` compares the stored text with its SHA-256 baseline.
 - `GET /api/v1/cases/{case_id}/events` returns the event history in chronological order.
-- `POST /api/v1/cases/{case_id}/reports` verifies integrity, renders a PDF, stores it, and returns the report digest and download path.
+- `POST /api/v1/cases/{case_id}/reports` verifies evidence integrity, renders a PDF, stores it, and returns the report digest and download path.
 - `GET /api/v1/cases/{case_id}/reports` lists stored reports.
-- `GET /api/v1/cases/{case_id}/reports/{report_id}` downloads the PDF.
+- `GET /api/v1/cases/{case_id}/reports/{report_id}` re-verifies the stored PDF's SHA-256 and downloads it only when the bytes match the recorded digest.
 
-A missing case or report returns `404 Not Found`.
+A missing case, report record, or report file returns `404 Not Found`. A modified, empty, or truncated PDF returns `409 Conflict` with a report-integrity error and no PDF bytes. Missing or malformed recorded digest metadata also returns `409 Conflict`, with a distinct `REPORT_INTEGRITY_UNAVAILABLE` code. These checks record `REPORT_INTEGRITY_VERIFIED`, `REPORT_INTEGRITY_FAILED`, or `REPORT_INTEGRITY_UNAVAILABLE` in the case event history.
 
-`GET /health` reports that the process is up. `GET /health/ready` also checks that SQLite accepts a query.
+`GET /health` is a lightweight liveness check and returns `{"status":"ok"}`. `GET /health/ready` returns HTTP `200` with `status: "ok"`, or `503` with `status: "not_ready"` and an `issues` map of affected components and recovery guidance. Both endpoints remain unauthenticated. Their responses omit filesystem paths, credentials, and raw errors.
+
+Readiness opens the existing SQLite file, checks the case, event, report, and analysis-attempt tables and required columns, and rolls back a database write. It tests the database parent and report directory with unique temporary files that are deleted after the probe. The `database` field is `ok`, `schema_incomplete`, or `unavailable`. The `evidence_storage` and `report_storage` fields are `ok` or `unavailable`. `provider_configuration` is `ok` or `invalid`, and `external_provider` is `not_required` in mock mode and `not_checked` otherwise. Readiness makes no external requests. A competing SQLite writer may briefly make readiness return `503`.
+
+Startup initializes the configured database and applies supported migrations. Database initialization or schema validation failure stops startup. Report-directory and provider configuration errors keep the API available for diagnostics and safe reads, with readiness returning `503`. Runtime operations do not recreate a missing database. Evidence and its attempt must be persisted before the AI provider is invoked. The workstation gates new submissions on readiness, while direct API operations enforce their own dependencies. A readiness check describes the moment it ran.
 
 When `SCAMSHIELD_API_KEY` is set, send it on every `/api/v1` request:
 
@@ -184,7 +282,7 @@ When `SCAMSHIELD_API_KEY` is set, send it on every `/api/v1` request:
 X-API-Key: your-local-key
 ```
 
-Interactive documentation remains available without that header. The documented operations still require the key.
+Interactive documentation remains available in local mode. In protected mode, the documentation and schema routes are disabled.
 
 ## Forensic evidence handling
 
@@ -198,8 +296,10 @@ These hashes can help detect changes relative to the stored baseline, but storin
 
 PDF reports repeat that limitation. Characters the report font cannot draw are shown as Unicode code points, and long lines may wrap for display. Neither change alters the stored evidence or its digest. The PDF's own SHA-256 is stored beside the investigation record. It is not printed inside the file, because embedding it would change the digest.
 
+Before serving a PDF, the API reads the stored file once, recomputes its SHA-256, compares it with the recorded digest using a constant-time comparison, and returns those exact bytes only when they match. A failed check does not regenerate, repair, overwrite, or delete the report, and it does not change the recorded digest or the original evidence. The report-integrity digest and the evidence digest are separate: a matching PDF digest does not prove that the underlying evidence is authentic. Both digests still live in the same SQLite database, so this check detects changes to the stored file relative to that record but is not a tamper-proof seal.
+
 The bundled report fonts are DejaVu Sans and DejaVu Sans Mono. Their license is in `backend/app/assets/fonts/LICENSE`.
 
 ## Operational notes
 
-This is a single-operator local application. SQLite is the system of record. Run one API process against a given database file. Put a reverse proxy with TLS in front of the containers before exposing them beyond your own machine, and set `SCAMSHIELD_API_KEY`. The application does not provide user accounts, and it does not delete evidence through the API.
+This is a single-operator workstation. SQLite is the system of record. Run one API process against a given database file. The application provides neither user accounts nor API evidence deletion and is not a certified forensic platform.

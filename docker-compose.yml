@@ -1,11 +1,12 @@
 services:
   api:
     build: .
-    command: python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+    command: python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --no-access-log
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       AI_PROVIDER: ${AI_PROVIDER:-mock}
+      SCAMSHIELD_DEPLOYMENT_MODE: container-internal
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       DATABASE_PATH: /data/scamshield.db
@@ -43,9 +44,10 @@ services:
         "8501",
       ]
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     environment:
       SCAMSHIELD_API_URL: http://api:8000
+      SCAMSHIELD_DEPLOYMENT_MODE: container-internal
       SCAMSHIELD_API_KEY: ${SCAMSHIELD_API_KEY:-}
     depends_on:
       api:

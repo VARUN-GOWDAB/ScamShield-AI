@@ -1,8 +1,10 @@
 """Advisory PDF forensic reports for preserved investigations."""
 
 import hashlib
+import hmac
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 from uuid import uuid4
 
@@ -23,6 +25,7 @@ from reportlab.platypus import (
 )
 
 from backend.app import config
+from backend.app import protected_storage as protected
 from backend.app.services import case_service
 from backend.app.services.forensic_service import get_utc_timestamp
 
@@ -54,6 +57,30 @@ class ReportDocument:
     evidence_text: str
     evidence_display: str
     blocks: list[ReportBlock]
+
+
+class ReportFileMissingError(Exception):
+    """The stored report file is absent or cannot be resolved safely."""
+
+
+class ReportIntegrityError(Exception):
+    """A stored report could not be verified against its recorded digest."""
+
+    def __init__(
+        self,
+        status: str,
+        message: str,
+        recorded_sha256: str | None,
+        calculated_sha256: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.recorded_sha256 = recorded_sha256
+        self.calculated_sha256 = calculated_sha256
+
+    @property
+    def code(self) -> str:
+        return f"REPORT_INTEGRITY_{self.status}"
 
 
 def ensure_fonts() -> tuple[str, str]:
@@ -206,6 +233,35 @@ def build_report_document(
     blocks.append(ReportBlock("heading", "Submitted evidence"))
     blocks.append(ReportBlock("mono", evidence_display))
     blocks.extend(_analysis_blocks(case))
+    blocks.append(ReportBlock("heading", "AI analysis provenance"))
+    provenance = case.get("analysis_provenance")
+    if provenance:
+        blocks.append(
+            ReportBlock(
+                "kv",
+                rows=[
+                    (label, _display_value(provenance.get(field)))
+                    for label, field in (
+                        ("Producing attempt", "attempt_id"),
+                        ("Provider", "provider"),
+                        ("Configured model", "configured_model"),
+                        ("Provider-reported model", "reported_model"),
+                        ("Instruction version", "prompt_version"),
+                        ("Instruction SHA-256", "prompt_sha256"),
+                        ("Provider response ID", "provider_response_id"),
+                        ("Execution status", "status"),
+                        ("Started (UTC)", "started_at"),
+                        ("Completed (UTC)", "completed_at"),
+                        ("Duration (ms)", "duration_ms"),
+                    )
+                    if provenance.get(field) is not None
+                ],
+            )
+        )
+    else:
+        blocks.append(
+            ReportBlock("paragraph", "Provenance is unavailable for the stored advisory result.")
+        )
     blocks.append(ReportBlock("heading", "Integrity check"))
     blocks.append(
         ReportBlock(
@@ -562,23 +618,127 @@ def render_pdf(document: ReportDocument) -> bytes:
 
 def resolve_report_path(filename: str) -> Path | None:
     """Resolve a stored report name inside the reports directory."""
-    if not filename or Path(filename).name != filename:
+    if not filename or any(character in filename for character in "/\\:\0"):
         return None
     root = Path(config.REPORTS_DIR).resolve()
-    path = (root / filename).resolve()
+    candidate = root / filename
+    if candidate.suffix.lower() != ".pdf" or candidate.is_symlink():
+        return None
+    path = candidate.resolve()
     if path.parent != root:
         return None
     return path
 
 
+def _is_valid_sha256(value: Any) -> bool:
+    """Return whether a stored digest is a 64-character hexadecimal string."""
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdefABCDEF" for character in value)
+    )
+
+
+def read_verified_report(record: dict[str, Any]) -> bytes:
+    """Read a report once and return its bytes only if the digest matches.
+
+    The exact bytes that were hashed are returned to the caller. A modified,
+    empty, truncated, or unreadable report is never returned.
+    """
+    case_id = record["case_id"]
+    report_id = record["report_id"]
+    recorded_sha256 = record.get("content_sha256")
+    recorded_value = recorded_sha256 if isinstance(recorded_sha256, str) else None
+
+    try:
+        path = resolve_report_path(record.get("filename") or "")
+        if path is None or not path.is_file():
+            raise FileNotFoundError
+
+        if not _is_valid_sha256(recorded_sha256):
+            message = (
+                "Report integrity metadata is unavailable: the recorded SHA-256 "
+                "digest is missing or malformed. Download has been blocked."
+            )
+            case_service.record_report_verification(
+                case_id,
+                report_id,
+                "UNAVAILABLE",
+                recorded_value,
+                None,
+                message,
+            )
+            raise ReportIntegrityError("UNAVAILABLE", message, recorded_value)
+
+        data = protected.read(path)
+    except FileNotFoundError as error:
+        case_service.record_report_verification(
+            case_id,
+            report_id,
+            "UNAVAILABLE",
+            recorded_value,
+            None,
+            "The stored report file is missing or could not be resolved safely.",
+        )
+        raise ReportFileMissingError("Report file is missing from storage.") from error
+    except OSError:
+        message = "The stored report file could not be read."
+        case_service.record_report_verification(
+            case_id,
+            report_id,
+            "UNAVAILABLE",
+            recorded_value,
+            None,
+            message,
+        )
+        raise
+
+    calculated_sha256 = hashlib.sha256(data).hexdigest()
+    if not hmac.compare_digest(calculated_sha256, recorded_sha256.lower()):
+        message = (
+            "Stored PDF report does not match its recorded SHA-256 digest. "
+            "Download has been blocked to preserve forensic integrity."
+        )
+        case_service.record_report_verification(
+            case_id,
+            report_id,
+            "FAILED",
+            recorded_value,
+            calculated_sha256,
+            message,
+        )
+        raise ReportIntegrityError(
+            "FAILED", message, recorded_value, calculated_sha256
+        )
+
+    case_service.record_report_verification(
+        case_id,
+        report_id,
+        "VERIFIED",
+        recorded_value,
+        calculated_sha256,
+        "Stored PDF report matches its recorded SHA-256 digest.",
+    )
+    return data
+
+
 def write_pdf(filename: str, pdf_bytes: bytes) -> Path:
     """Write a PDF atomically and return its path."""
     root = Path(config.REPORTS_DIR)
-    root.mkdir(parents=True, exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
     target = root / filename
-    temporary = target.with_suffix(".pdf.tmp")
-    temporary.write_bytes(pdf_bytes)
-    temporary.replace(target)
+    if protected.enabled():
+        protected.atomic_write(target, protected.seal(pdf_bytes))
+        return target
+    with NamedTemporaryFile(dir=root, suffix=".pdf.tmp", delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(pdf_bytes)
+            handle.close()
+            temporary.replace(target)
+        finally:
+            handle.close()
+            temporary.unlink(missing_ok=True)
     return target
 
 
