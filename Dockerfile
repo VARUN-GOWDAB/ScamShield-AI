@@ -18,10 +18,10 @@ COPY backend ./backend
 COPY frontend ./frontend
 COPY .streamlit ./.streamlit
 
-RUN mkdir -p /data/reports && chown -R appuser:appuser /app /data
+RUN mkdir -p /data/reports && chmod 700 /data /data/reports && chown -R appuser:appuser /app /data
 
 USER appuser
 
 EXPOSE 8000 8501
 
-CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log"]

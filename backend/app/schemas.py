@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -15,6 +16,7 @@ class EvidenceType(str, Enum):
 class AnalyzeRequest(BaseModel):
     evidence_type: EvidenceType
     content: str = Field(..., min_length=1, max_length=20_000)
+    acknowledge_external_ai: bool = Field(default=False, strict=True)
 
     @field_validator("content")
     def content_must_not_be_whitespace(cls, value: str) -> str:
@@ -69,6 +71,23 @@ class ScamAnalysis(BaseModel):
         return value
 
 
+class AnalysisAttemptResponse(BaseModel):
+    attempt_id: str
+    case_id: str
+    provider: str
+    configured_model: str | None
+    reported_model: str | None
+    prompt_version: str | None
+    prompt_sha256: str | None
+    provider_response_id: str | None
+    trigger: Literal["INITIAL", "RETRY", "REPLACEMENT"]
+    started_at: datetime
+    completed_at: datetime | None
+    duration_ms: int | None = Field(ge=0)
+    status: Literal["RUNNING", "SUCCEEDED", "FAILED"]
+    error_code: str | None
+
+
 class CaseResponse(BaseModel):
     case_id: str
     evidence_type: EvidenceType
@@ -77,6 +96,7 @@ class CaseResponse(BaseModel):
     evidence_sha256: str | None = None
     evidence_collected_at: datetime | None = None
     analysis_provider: str | None = None
+    analysis_attempt_id: str | None = None
     risk_level: RiskLevel | None = None
     scam_type: str | None = None
     summary: str | None = None
@@ -87,6 +107,8 @@ class CaseResponse(BaseModel):
 
 class CaseDetailResponse(CaseResponse):
     original_content: str
+    analysis_provenance: AnalysisAttemptResponse | None = None
+    analysis_attempts: list[AnalysisAttemptResponse] = Field(default_factory=list)
 
 
 class AnalyzeResponse(CaseResponse):
@@ -95,6 +117,7 @@ class AnalyzeResponse(CaseResponse):
 
 class CaseAnalysisResponse(CaseResponse):
     message: str
+    analysis_provenance: AnalysisAttemptResponse | None = None
 
 
 class HealthResponse(BaseModel):
@@ -120,6 +143,7 @@ class EvidenceEventResponse(BaseModel):
 
 class ReanalyzeRequest(BaseModel):
     replace_completed: bool = False
+    acknowledge_external_ai: bool = Field(default=False, strict=True)
 
 
 class ReportResponse(BaseModel):
@@ -133,3 +157,9 @@ class ReportResponse(BaseModel):
 class ReadyResponse(BaseModel):
     status: str
     database: str
+    evidence_storage: str
+    report_storage: str
+    provider: str
+    provider_configuration: str
+    external_provider: str
+    issues: dict[str, str]

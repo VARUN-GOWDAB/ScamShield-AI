@@ -22,7 +22,16 @@ def test_readiness_checks_the_database(client):
     response = client.get("/health/ready")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "ok"}
+    assert response.json() == {
+        "status": "ok",
+        "database": "ok",
+        "evidence_storage": "ok",
+        "report_storage": "ok",
+        "provider": "mock",
+        "provider_configuration": "ok",
+        "external_provider": "not_required",
+        "issues": {},
+    }
 
 
 def test_security_headers_are_present(client):
@@ -78,7 +87,8 @@ def test_failed_analysis_can_be_run_again(client, monkeypatch):
     monkeypatch.setattr(config, "OPENAI_API_KEY", "")
     failed = client.post(
         "/api/v1/analyze",
-        json={"evidence_type": "EMAIL", "content": "Stored before the provider failed."},
+        json={"evidence_type": "EMAIL", "content": "Stored before the provider failed.",
+              "acknowledge_external_ai": True},
     )
     assert failed.status_code == 503
     case_id = failed.json()["detail"]["case_id"]

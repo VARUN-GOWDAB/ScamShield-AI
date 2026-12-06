@@ -8,11 +8,18 @@ import requests
 class ApiError(Exception):
     """A non-success response from the ScamShield API."""
 
-    def __init__(self, status_code: int, message: str, case_id: str | None = None):
+    def __init__(
+        self,
+        status_code: int,
+        message: str,
+        case_id: str | None = None,
+        code: str | None = None,
+    ):
         super().__init__(message)
         self.status_code = status_code
         self.message = message
         self.case_id = case_id
+        self.code = code
 
 
 class ScamShieldClient:
@@ -34,20 +41,38 @@ class ScamShieldClient:
         return self._json("GET", "/health", timeout=5)
 
     def ready(self) -> dict[str, Any]:
-        return self._json("GET", "/health/ready", timeout=5)
+        response = self._send("GET", "/health/ready", timeout=2, accept_unready=True)
+        try:
+            payload = response.json()
+        except ValueError:
+            raise ApiError(response.status_code, "Unexpected readiness response.") from None
+        expected = "not_ready" if response.status_code == 503 else "ok"
+        if not isinstance(payload, dict) or payload.get("status") != expected:
+            raise ApiError(response.status_code, "Unexpected readiness response.")
+        return payload
 
-    def analyze(self, evidence_type: str, content: str) -> dict[str, Any]:
+    def analyze(
+        self, evidence_type: str, content: str, *, acknowledge_external_ai: bool = False
+    ) -> dict[str, Any]:
+        payload = {"evidence_type": evidence_type, "content": content}
+        if acknowledge_external_ai:
+            payload["acknowledge_external_ai"] = True
         return self._json(
             "POST",
             "/api/v1/analyze",
-            json={"evidence_type": evidence_type, "content": content},
+            json=payload,
         )
 
-    def reanalyze(self, case_id: str, replace_completed: bool = False) -> dict[str, Any]:
+    def reanalyze(
+        self, case_id: str, replace_completed: bool = False, *, acknowledge_external_ai: bool = False
+    ) -> dict[str, Any]:
+        payload = {"replace_completed": replace_completed}
+        if acknowledge_external_ai:
+            payload["acknowledge_external_ai"] = True
         return self._json(
             "POST",
             f"/api/v1/cases/{case_id}/analyze",
-            json={"replace_completed": replace_completed},
+            json=payload,
         )
 
     def list_cases(self) -> list[dict[str, Any]]:
@@ -78,11 +103,16 @@ class ScamShieldClient:
         response = self._send(method, path, **kwargs)
         if not response.content:
             return None
-        return response.json()
+        try:
+            return response.json()
+        except ValueError:
+            raise ApiError(response.status_code, "Unexpected API response.") from None
 
-    def _send(self, method: str, path: str, **kwargs: Any) -> requests.Response:
+    def _send(
+        self, method: str, path: str, *, accept_unready: bool = False, **kwargs: Any
+    ) -> requests.Response:
         headers = dict(kwargs.pop("headers", {}) or {})
-        if self.api_key:
+        if self.api_key and path.startswith("/api/v1/"):
             headers["X-API-Key"] = self.api_key
         timeout = kwargs.pop("timeout", self.timeout)
         try:
@@ -91,28 +121,33 @@ class ScamShieldClient:
                 f"{self.base_url}{path}",
                 headers=headers,
                 timeout=timeout,
+                allow_redirects=False,
                 **kwargs,
             )
         except requests.RequestException as error:
             raise ApiError(0, "The API could not be reached.") from error
-        if response.status_code >= 400:
-            message, case_id = _error_detail(response)
-            raise ApiError(response.status_code, message, case_id)
+        if 300 <= response.status_code < 400:
+            raise ApiError(response.status_code, "Unexpected API redirect. Check the server configuration.")
+        if response.status_code >= 400 and not (accept_unready and response.status_code == 503):
+            message, case_id, code = _error_detail(response)
+            raise ApiError(response.status_code, message, case_id, code)
         return response
 
 
-def _error_detail(response: requests.Response) -> tuple[str, str | None]:
+def _error_detail(
+    response: requests.Response,
+) -> tuple[str, str | None, str | None]:
     try:
         payload = response.json()
     except ValueError:
-        text = response.text.strip()
-        return text or f"The API returned HTTP {response.status_code}.", None
+        return f"The API returned HTTP {response.status_code}.", None, None
 
     detail = payload.get("detail") if isinstance(payload, dict) else payload
     if isinstance(detail, dict):
         return (
             str(detail.get("message") or detail),
             detail.get("case_id"),
+            detail.get("code"),
         )
     if isinstance(detail, list):
         messages = []
@@ -121,7 +156,7 @@ def _error_detail(response: requests.Response) -> tuple[str, str | None]:
                 messages.append(str(item["msg"]))
             else:
                 messages.append(str(item))
-        return "; ".join(messages) or f"HTTP {response.status_code}", None
+        return "; ".join(messages) or f"HTTP {response.status_code}", None, None
     if detail:
-        return str(detail), None
-    return f"The API returned HTTP {response.status_code}.", None
+        return str(detail), None, None
+    return f"The API returned HTTP {response.status_code}.", None, None

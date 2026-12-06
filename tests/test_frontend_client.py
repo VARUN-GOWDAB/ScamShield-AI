@@ -96,3 +96,26 @@ def test_client_downloads_pdf_bytes():
 
     assert client.download_report("case-1", "report-1").startswith(b"%PDF")
     assert session.calls[0]["url"].endswith("/api/v1/cases/case-1/reports/report-1")
+
+
+def test_client_surfaces_report_integrity_conflict():
+    session = FakeSession(
+        FakeResponse(
+            409,
+            {
+                "detail": {
+                    "message": "Stored PDF report does not match its recorded SHA-256 digest.",
+                    "code": "REPORT_INTEGRITY_FAILED",
+                    "report_id": "report-1",
+                }
+            },
+        )
+    )
+    client = ScamShieldClient("http://127.0.0.1:8000", session=session)
+
+    with pytest.raises(ApiError) as caught:
+        client.download_report("case-1", "report-1")
+
+    assert caught.value.status_code == 409
+    assert caught.value.code == "REPORT_INTEGRITY_FAILED"
+    assert "does not match" in caught.value.message

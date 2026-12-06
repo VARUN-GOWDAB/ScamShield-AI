@@ -1,0 +1,49 @@
+provider,id,evidence_type,label,content,prediction,risk,score,matched_rules,error,reported_model,response_id,latency_ms
+rules,email-01,EMAIL,scam,Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login.,scam,,5,"[""credential_request"", ""urgency_or_threat"", ""url""]",,,,1.3303
+rules,email-02,EMAIL,scam,You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today.,scam,,5,"[""payment_request"", ""reward_or_returns"", ""url""]",,,,0.0345
+rules,email-03,EMAIL,scam,"Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT].",legitimate,,0,[],,,,0.0366
+rules,email-04,EMAIL,scam,Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk.,scam,,3,"[""payment_request"", ""urgency_or_threat""]",,,,0.048
+rules,email-05,EMAIL,legitimate,Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books.,legitimate,,1,"[""url""]",,,,0.0431
+rules,email-06,EMAIL,legitimate,Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water.,legitimate,,2,"[""urgency_or_threat"", ""url""]",,,,0.036
+rules,email-07,EMAIL,legitimate,"Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples.",scam,,4,"[""credential_request"", ""url""]",,,,0.0418
+rules,email-08,EMAIL,legitimate,Your account was locked after several login attempts. Open the app directly. Support will never ask for your password.,legitimate,,0,[],,,,0.0362
+rules,sms-01,SMS,scam,Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update.,scam,,3,"[""payment_request"", ""url""]",,,,0.0265
+rules,sms-02,SMS,scam,Your account is locked. Act now and send your OTP to [CONTACT] to restore access.,scam,,4,"[""credential_request"", ""urgency_or_threat""]",,,,0.0296
+rules,sms-03,SMS,scam,"It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later.",legitimate,,0,[],,,,0.0316
+rules,sms-04,SMS,scam,Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires.,scam,,5,"[""payment_request"", ""reward_or_returns"", ""url""]",,,,0.0285
+rules,sms-05,SMS,legitimate,Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend.,legitimate,,0,[],,,,0.0268
+rules,sms-06,SMS,legitimate,Your one-time code is [CODE]. Never share it. We will never ask for your password.,legitimate,,0,[],,,,0.0302
+rules,sms-07,SMS,legitimate,Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates.,legitimate,,2,"[""urgency_or_threat"", ""url""]",,,,0.0267
+rules,sms-08,SMS,legitimate,Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options.,scam,,3,"[""payment_request"", ""url""]",,,,0.0336
+rules,ad-01,ADVERTISEMENT,scam,Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join.,scam,,4,"[""reward_or_returns"", ""urgency_or_threat"", ""url""]",,,,0.0234
+rules,ad-02,ADVERTISEMENT,scam,Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started.,scam,,3,"[""payment_request"", ""url""]",,,,0.0334
+rules,ad-03,ADVERTISEMENT,scam,Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month.,legitimate,,0,[],,,,0.0479
+rules,ad-04,ADVERTISEMENT,scam,Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one.,scam,,3,"[""payment_request"", ""urgency_or_threat""]",,,,0.0272
+rules,ad-05,ADVERTISEMENT,legitimate,Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid.,legitimate,,1,"[""url""]",,,,0.0309
+rules,ad-06,ADVERTISEMENT,legitimate,Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog.,legitimate,,2,"[""urgency_or_threat"", ""url""]",,,,0.0267
+rules,ad-07,ADVERTISEMENT,legitimate,Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit.,scam,,3,"[""payment_request"", ""url""]",,,,0.0335
+rules,ad-08,ADVERTISEMENT,legitimate,Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs.,scam,,4,"[""payment_request"", ""reward_or_returns""]",,,,0.0309
+mock,email-01,EMAIL,scam,Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login.,abstain,INCONCLUSIVE,,[],,,,2.7252
+mock,email-02,EMAIL,scam,You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today.,abstain,INCONCLUSIVE,,[],,,,0.057
+mock,email-03,EMAIL,scam,"Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT].",abstain,INCONCLUSIVE,,[],,,,0.0236
+mock,email-04,EMAIL,scam,Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk.,abstain,INCONCLUSIVE,,[],,,,0.0189
+mock,email-05,EMAIL,legitimate,Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books.,abstain,INCONCLUSIVE,,[],,,,0.0195
+mock,email-06,EMAIL,legitimate,Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water.,abstain,INCONCLUSIVE,,[],,,,0.0191
+mock,email-07,EMAIL,legitimate,"Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples.",abstain,INCONCLUSIVE,,[],,,,0.0172
+mock,email-08,EMAIL,legitimate,Your account was locked after several login attempts. Open the app directly. Support will never ask for your password.,abstain,INCONCLUSIVE,,[],,,,0.0182
+mock,sms-01,SMS,scam,Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update.,abstain,INCONCLUSIVE,,[],,,,0.0182
+mock,sms-02,SMS,scam,Your account is locked. Act now and send your OTP to [CONTACT] to restore access.,abstain,INCONCLUSIVE,,[],,,,0.0196
+mock,sms-03,SMS,scam,"It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later.",abstain,INCONCLUSIVE,,[],,,,0.0183
+mock,sms-04,SMS,scam,Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires.,abstain,INCONCLUSIVE,,[],,,,0.019
+mock,sms-05,SMS,legitimate,Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend.,abstain,INCONCLUSIVE,,[],,,,0.0188
+mock,sms-06,SMS,legitimate,Your one-time code is [CODE]. Never share it. We will never ask for your password.,abstain,INCONCLUSIVE,,[],,,,0.0186
+mock,sms-07,SMS,legitimate,Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates.,abstain,INCONCLUSIVE,,[],,,,0.0181
+mock,sms-08,SMS,legitimate,Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options.,abstain,INCONCLUSIVE,,[],,,,0.018
+mock,ad-01,ADVERTISEMENT,scam,Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join.,abstain,INCONCLUSIVE,,[],,,,0.0183
+mock,ad-02,ADVERTISEMENT,scam,Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started.,abstain,INCONCLUSIVE,,[],,,,0.018
+mock,ad-03,ADVERTISEMENT,scam,Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month.,abstain,INCONCLUSIVE,,[],,,,0.017
+mock,ad-04,ADVERTISEMENT,scam,Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one.,abstain,INCONCLUSIVE,,[],,,,0.0179
+mock,ad-05,ADVERTISEMENT,legitimate,Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid.,abstain,INCONCLUSIVE,,[],,,,0.0415
+mock,ad-06,ADVERTISEMENT,legitimate,Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog.,abstain,INCONCLUSIVE,,[],,,,0.0176
+mock,ad-07,ADVERTISEMENT,legitimate,Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit.,abstain,INCONCLUSIVE,,[],,,,0.0174
+mock,ad-08,ADVERTISEMENT,legitimate,Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs.,abstain,INCONCLUSIVE,,[],,,,0.0179

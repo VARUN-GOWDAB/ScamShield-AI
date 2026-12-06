@@ -15,6 +15,7 @@ load_dotenv(ROOT / ".env")
 
 import streamlit as st
 
+from backend.app.config import protected_key_is_valid
 from frontend.api_client import ApiError, ScamShieldClient
 
 CONTENT_LIMIT = 20_000
@@ -85,10 +86,10 @@ def inject_styles() -> None:
     )
 
 
-def client_from_state() -> ScamShieldClient:
+def configured_client() -> ScamShieldClient:
     return ScamShieldClient(
-        base_url=st.session_state.api_url,
-        api_key=st.session_state.api_key,
+        base_url=os.getenv("SCAMSHIELD_API_URL", "http://127.0.0.1:8000"),
+        api_key=os.getenv("SCAMSHIELD_API_KEY", ""),
     )
 
 
@@ -129,7 +130,30 @@ def report_download_name(case_id: str, report_id: str) -> str:
     return f"scamshield-{safe_case}-{safe_report}.pdf"
 
 
+def clear_report_download_state(case_id: str, report_id: str | None = None) -> None:
+    """Drop cached PDF bytes that may no longer represent a verified report."""
+    st.session_state.pop(f"pdf-{case_id}", None)
+    if report_id:
+        st.session_state.pop(f"stored-pdf-{report_id}", None)
+
+
 def show_api_error(error: ApiError) -> None:
+    if error.status_code == 401:
+        st.error("API authentication failed. Ask the operator to check the server-side API key.")
+        return
+    if error.status_code == 409 and error.code == "REPORT_INTEGRITY_FAILED":
+        st.error(
+            "Report integrity verification failed. The stored PDF does not "
+            "match its recorded SHA-256 digest. Download has been blocked to "
+            "preserve forensic integrity."
+        )
+        return
+    if error.status_code == 409 and error.code == "REPORT_INTEGRITY_UNAVAILABLE":
+        st.error(
+            "Report integrity metadata is unavailable or malformed. Download "
+            "has been blocked because the stored PDF cannot be verified."
+        )
+        return
     if error.status_code == 409:
         st.error(
             "This case already has a completed analysis. Turn on "
@@ -137,7 +161,19 @@ def show_api_error(error: ApiError) -> None:
             "The preserved evidence stays unchanged."
         )
         return
-    st.error(error.message)
+    if error.code in {"DATABASE_UNAVAILABLE", "REPORT_STORAGE_UNAVAILABLE"}:
+        st.error("Required storage is unavailable. Restore access and recheck API readiness.")
+    elif error.status_code >= 500:
+        message = {
+            502: "The AI provider returned an error. Retry the analysis later.",
+            503: "The API is unavailable for this operation. Check readiness and configuration.",
+            504: "The AI provider timed out. Retry the analysis later.",
+        }.get(error.status_code, "The API could not complete this operation. Check the API logs.")
+        if error.case_id and "The previous completed analysis was kept." in error.message:
+            message += " The previous completed analysis was kept."
+        st.error(message)
+    else:
+        st.error(error.message)
     if error.case_id:
         st.button(
             "Open preserved investigation",
@@ -147,7 +183,7 @@ def show_api_error(error: ApiError) -> None:
         )
 
 
-def sidebar() -> None:
+def sidebar() -> tuple[bool, str | None]:
     st.sidebar.markdown('<div class="kicker">ScamShield AI</div>', unsafe_allow_html=True)
     st.sidebar.markdown("**Investigation workstation**")
     st.sidebar.caption("Advisory review of suspicious email, SMS, and advertisements.")
@@ -157,21 +193,41 @@ def sidebar() -> None:
         key="view",
     )
     st.sidebar.divider()
-    st.sidebar.text_input("API URL", key="api_url")
-    st.sidebar.text_input(
-        "API key",
-        type="password",
-        key="api_key",
-        help="Leave this blank when the backend has no SCAMSHIELD_API_KEY.",
-    )
+    st.sidebar.button("Recheck API readiness", key="recheck-readiness")
     try:
-        health = client_from_state().health()
-        if health.get("status") == "ok":
-            st.sidebar.success("API connected")
-        else:
-            st.sidebar.warning("API responded without an ok status.")
+        readiness = configured_client().ready()
     except ApiError as error:
-        st.sidebar.error(error.message)
+        if error.status_code == 0:
+            st.sidebar.error("Backend unreachable. Check the API URL and start the backend.")
+        elif error.status_code == 401:
+            st.sidebar.error("API authentication failed. Check the API key.")
+        else:
+            st.sidebar.error("Unexpected API readiness response. Check the API URL and server logs.")
+        return False, None
+    provider = readiness.get("provider")
+    if readiness["status"] == "not_ready":
+        st.sidebar.warning("Backend responding but not ready.")
+        if readiness.get("database") == "schema_incomplete":
+            st.sidebar.caption("Restart the API to apply database migrations.")
+        elif readiness.get("database") == "unavailable":
+            st.sidebar.caption("Check that the intended database exists and is writable.")
+        if readiness.get("evidence_storage") == "unavailable":
+            st.sidebar.caption("Restore write access to the evidence database directory.")
+        if readiness.get("report_storage") == "unavailable":
+            st.sidebar.caption("Restore a writable report directory.")
+        if readiness.get("provider_configuration") == "invalid":
+            st.sidebar.caption("Check AI_PROVIDER and, for OpenAI, the key and model. Restart the API.")
+        if "deployment" in readiness.get("issues", {}):
+            st.sidebar.caption("Check the server-side deployment settings and restart the API.")
+        return False, provider
+    if provider == "mock":
+        st.sidebar.success("Backend ready in mock mode. No content assessment is performed.")
+        return True, provider
+    if provider == "openai":
+        st.sidebar.success("Backend ready. OpenAI is configured and live connectivity is unverified.")
+        return True, provider
+    st.sidebar.error("Unexpected API provider status. Check the API URL and server version.")
+    return False, None
 
 
 def banner() -> None:
@@ -189,7 +245,15 @@ def banner() -> None:
     )
 
 
-def render_new_investigation() -> None:
+def disclose_external_ai() -> None:
+    st.warning(
+        "OpenAI analysis sends the full evidence text and evidence type to OpenAI. "
+        "Use fictional evidence or content you are authorized to share. "
+        "Selecting the OpenAI action acknowledges this transfer."
+    )
+
+
+def render_new_investigation(backend_ready: bool, provider: str | None) -> None:
     st.markdown('<div class="kicker">New investigation</div>', unsafe_allow_html=True)
     st.header("Preserve and analyze content")
     banner()
@@ -211,7 +275,11 @@ def render_new_investigation() -> None:
         placeholder="Paste the email, SMS, or advertisement exactly as received.",
     )
     st.caption(f"{len(content):,} / {CONTENT_LIMIT:,} characters")
-    if st.button("Preserve and analyze", type="primary"):
+    external = provider == "openai"
+    if external:
+        disclose_external_ai()
+    label = "Acknowledge and send to OpenAI" if external else "Preserve and analyze"
+    if st.button(label, type="primary", disabled=not backend_ready) and backend_ready:
         stripped = content.strip()
         if not stripped:
             st.warning("Enter the evidence text before submitting.")
@@ -220,7 +288,9 @@ def render_new_investigation() -> None:
             st.warning(f"Evidence must be {CONTENT_LIMIT:,} characters or fewer.")
             return
         try:
-            result = client_from_state().analyze(evidence_type, content)
+            result = configured_client().analyze(
+                evidence_type, content, acknowledge_external_ai=external
+            )
         except ApiError as error:
             show_api_error(error)
             return
@@ -265,12 +335,12 @@ def _write_list(title: str, items: list[str] | None) -> None:
         st.write(f"- {item}")
 
 
-def render_investigations() -> None:
+def render_investigations(provider: str | None) -> None:
     st.markdown('<div class="kicker">Investigations</div>', unsafe_allow_html=True)
     st.header("Preserved cases")
     banner()
     try:
-        cases = client_from_state().list_cases()
+        cases = configured_client().list_cases()
     except ApiError as error:
         show_api_error(error)
         return
@@ -324,11 +394,53 @@ def render_investigations() -> None:
 
     if st.session_state.selected_case_id:
         st.divider()
-        render_case(st.session_state.selected_case_id)
+        render_case(st.session_state.selected_case_id, provider)
 
 
-def render_case(case_id: str) -> None:
-    api = client_from_state()
+def render_analysis_provenance(case: dict) -> None:
+    st.markdown("**AI analysis provenance**")
+    provenance = case.get("analysis_provenance")
+    attempts = case.get("analysis_attempts") or []
+    if provenance:
+        st.text(
+            f"Provider: {provenance['provider']} · Status: {provenance['status']}\n"
+            f"Configured model: {provenance.get('configured_model') or 'Unavailable'}\n"
+            f"Provider-reported model: {provenance.get('reported_model') or 'Unavailable'}\n"
+            f"Instruction version: {provenance['prompt_version']}\n"
+            f"Started (UTC): {provenance['started_at']}\n"
+            f"Completed (UTC): {provenance['completed_at']}\n"
+            f"Duration: {provenance['duration_ms']} ms"
+        )
+        with st.expander("Producing attempt and technical identifiers"):
+            st.text(f"Attempt ID: {provenance['attempt_id']}")
+            st.text(f"Instruction SHA-256: {provenance['prompt_sha256']}")
+            if provenance.get("provider_response_id"):
+                st.text(f"Provider response ID: {provenance['provider_response_id']}")
+    elif case.get("analysis_status") == "ANALYSIS_COMPLETED" or (
+        not attempts and case.get("analysis_status") == "ANALYSIS_FAILED"
+    ):
+        st.caption("Provenance was not recorded for this legacy investigation.")
+    else:
+        st.caption("No completed analysis result has been recorded.")
+
+    if attempts:
+        with st.expander("Analysis attempt history"):
+            for attempt in reversed(attempts):
+                current = attempt["attempt_id"] == case.get("analysis_attempt_id")
+                label = " · Produces current result" if current else ""
+                failure = f" · {attempt['error_code']}" if attempt.get("error_code") else ""
+                status = attempt["status"]
+                if status == "RUNNING":
+                    status = "RUNNING (no recorded completion)"
+                st.text(
+                    f"{attempt['started_at']} · {attempt['provider']} · "
+                    f"{attempt['trigger']} · {status}{failure}{label}\n"
+                    f"{attempt['attempt_id']}"
+                )
+
+
+def render_case(case_id: str, provider: str | None) -> None:
+    api = configured_client()
     try:
         case = api.get_case(case_id)
         events = api.events(case_id)
@@ -367,6 +479,15 @@ def render_case(case_id: str) -> None:
         label_visibility="collapsed",
     )
     render_result_summary(case)
+    render_analysis_provenance(case)
+
+    retry_error = st.session_state.pop(f"retry-error-{case_id}", None)
+    if retry_error:
+        show_api_error(retry_error)
+
+    report_error = st.session_state.get(f"report-error-{case_id}")
+    if report_error:
+        show_api_error(report_error)
 
     action_col, retry_col, report_col = st.columns(3)
     with action_col:
@@ -383,23 +504,34 @@ def render_case(case_id: str) -> None:
             key=f"replace-{case_id}",
             help="Keeps the original evidence. The previous advisory summary is recorded as an event.",
         )
-        if st.button("Run analysis again", key=f"retry-{case_id}"):
+        external = provider == "openai"
+        if external:
+            disclose_external_ai()
+        label = "Acknowledge and resend to OpenAI" if external else "Run analysis again"
+        retry_key = f"retry-openai-{case_id}" if external else f"retry-{case_id}"
+        if st.button(label, key=retry_key):
             try:
                 st.session_state[f"retry-{case_id}-result"] = api.reanalyze(
-                    case_id, replace_completed=replace_completed
+                    case_id, replace_completed=replace_completed, acknowledge_external_ai=external
                 )
                 st.rerun()
             except ApiError as error:
-                show_api_error(error)
+                st.session_state[f"retry-error-{case_id}"] = error
+                st.rerun()
     with report_col:
         if st.button("Generate PDF report", key=f"report-{case_id}"):
+            st.session_state.pop(f"report-error-{case_id}", None)
+            created = None
             try:
                 created = api.create_report(case_id)
                 pdf = api.download_report(case_id, created["report_id"])
                 st.session_state[f"pdf-{case_id}"] = (created, pdf)
                 st.rerun()
             except ApiError as error:
-                show_api_error(error)
+                report_id = created["report_id"] if created else None
+                clear_report_download_state(case_id, report_id)
+                st.session_state[f"report-error-{case_id}"] = error
+                st.rerun()
 
     integrity = st.session_state.get(f"integrity-{case_id}")
     if integrity:
@@ -434,12 +566,17 @@ def render_case(case_id: str) -> None:
         for report in reports:
             label = f"Prepare download · {report['generated_at']}"
             if st.button(label, key=f"load-report-{report['report_id']}"):
+                st.session_state.pop(f"report-error-{case_id}", None)
+                st.session_state.pop(f"stored-pdf-{report['report_id']}", None)
                 try:
                     pdf = api.download_report(case_id, report["report_id"])
                 except ApiError as error:
-                    show_api_error(error)
+                    clear_report_download_state(case_id, report["report_id"])
+                    st.session_state[f"report-error-{case_id}"] = error
+                    st.rerun()
                 else:
                     st.session_state[f"stored-pdf-{report['report_id']}"] = pdf
+                    st.rerun()
             stored_pdf = st.session_state.get(f"stored-pdf-{report['report_id']}")
             if stored_pdf:
                 st.download_button(
@@ -502,28 +639,38 @@ def render_about() -> None:
 
         Set `AI_PROVIDER=mock` for labeled placeholder results. Set
         `AI_PROVIDER=openai` with your own `OPENAI_API_KEY` and `OPENAI_MODEL`
-        when you want a live advisory reading. The browser never receives the
-        model key. Set `SCAMSHIELD_API_KEY` on the backend, and the same value
-        in the sidebar, before exposing the API beyond this machine.
+        when you want a live advisory reading. Each OpenAI action requires
+        acknowledgment before sending the evidence. Configure the API key on
+        the backend and Streamlit server. Use a trusted workstation or an
+        independently authenticated HTTPS proxy for access.
         """
     )
 
 
 def main() -> None:
-    st.session_state.setdefault(
-        "api_url", os.getenv("SCAMSHIELD_API_URL", "http://127.0.0.1:8000")
-    )
-    st.session_state.setdefault("api_key", os.getenv("SCAMSHIELD_API_KEY", ""))
+    mode = os.getenv("SCAMSHIELD_DEPLOYMENT_MODE", "local").strip().lower()
+    address = st.get_option("server.address")
+    if (
+        mode not in {"local", "protected", "container-internal"}
+        or (mode != "container-internal" and address not in {"127.0.0.1", "::1", "localhost"})
+        or not st.get_option("server.enableXsrfProtection")
+        or not st.get_option("server.enableCORS")
+    ):
+        st.error("Unsafe workstation configuration. Use loopback binding with XSRF and CORS enabled.")
+        return
+    if mode == "protected" and not protected_key_is_valid(os.getenv("SCAMSHIELD_API_KEY", "").strip()):
+        st.error("Protected mode requires a securely generated server-side API key.")
+        return
     st.session_state.setdefault("view", "New investigation")
     st.session_state.setdefault("selected_case_id", None)
     st.session_state.setdefault("draft_content", "")
     inject_styles()
-    sidebar()
+    backend_ready, provider = sidebar()
     view = st.session_state.view
     if view == "New investigation":
-        render_new_investigation()
+        render_new_investigation(backend_ready, provider)
     elif view == "Investigations":
-        render_investigations()
+        render_investigations(provider)
     else:
         render_about()
 

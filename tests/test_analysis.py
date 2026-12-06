@@ -152,7 +152,8 @@ def test_openai_mode_requires_configuration(client, monkeypatch):
 
     response = client.post(
         "/api/v1/analyze",
-        json={"evidence_type": "EMAIL", "content": "Stored before API call."},
+        json={"evidence_type": "EMAIL", "content": "Stored before API call.",
+              "acknowledge_external_ai": True},
     )
 
     assert response.status_code == 503
@@ -177,7 +178,8 @@ def test_provider_timeout_returns_gateway_timeout_and_preserves_case(
 
     response = client.post(
         "/api/v1/analyze",
-        json={"evidence_type": "EMAIL", "content": "Preserve this content."},
+        json={"evidence_type": "EMAIL", "content": "Preserve this content.",
+              "acknowledge_external_ai": True},
     )
 
     assert response.status_code == 504

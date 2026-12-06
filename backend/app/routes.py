@@ -2,13 +2,14 @@
 
 import hmac
 import logging
+import sqlite3
+from time import monotonic_ns
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from fastapi.security import APIKeyHeader
 
 from backend.app import config
-from backend.app.database import database_is_ready
 from backend.app.schemas import (
     AnalyzeRequest,
     CaseAnalysisResponse,
@@ -21,7 +22,8 @@ from backend.app.schemas import (
     ReanalyzeRequest,
     ReportResponse,
 )
-from backend.app.services import analysis_service, case_service, report_service
+from backend.app.services import analysis_service, case_service, readiness_service, report_service
+from backend.app.services.forensic_service import get_utc_timestamp
 
 logger = logging.getLogger("scamshield.api")
 router = APIRouter()
@@ -31,13 +33,28 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 def require_api_key(provided: str | None = Depends(api_key_header)) -> None:
     """Require the configured key. Open access remains the local default."""
     expected = config.SCAMSHIELD_API_KEY
-    if not expected:
+    if not expected and config.DEPLOYMENT_MODE != "protected":
         return
-    if provided is None or not hmac.compare_digest(provided, expected):
+    if not expected or provided is None or not hmac.compare_digest(
+        provided.encode("utf-8"), expected.encode("utf-8")
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="A valid X-API-Key header is required.",
         )
+
+
+def _prepare_analysis(acknowledged: bool) -> analysis_service.AnalysisExecution:
+    execution = analysis_service.prepare_execution()
+    if execution.provider == "openai" and not acknowledged:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "EXTERNAL_AI_ACKNOWLEDGMENT_REQUIRED",
+                "message": "Acknowledge that the evidence will be sent to OpenAI to continue.",
+            },
+        )
+    return execution
 
 
 def _analysis_message(provider: str) -> str:
@@ -46,16 +63,30 @@ def _analysis_message(provider: str) -> str:
     return "Advisory AI analysis completed; this is not proof of fraud."
 
 
-def _analysis_http_error(error: analysis_service.AnalysisError) -> HTTPException:
+def _analysis_error(error: Exception) -> tuple[int, str, str]:
+    """Map failures to stable classifications and safe public messages."""
     if isinstance(error, analysis_service.AnalysisConfigurationError):
-        code = status.HTTP_503_SERVICE_UNAVAILABLE
-    elif isinstance(error, analysis_service.AnalysisTimeoutError):
-        code = status.HTTP_504_GATEWAY_TIMEOUT
-    elif isinstance(error, analysis_service.AnalysisRateLimitError):
-        code = status.HTTP_429_TOO_MANY_REQUESTS
-    else:
-        code = status.HTTP_502_BAD_GATEWAY
-    return HTTPException(status_code=code, detail=str(error))
+        return 503, "CONFIGURATION", "The AI provider is not configured correctly."
+    if isinstance(error, analysis_service.AnalysisTimeoutError):
+        return 504, "TIMEOUT", "The AI provider request timed out."
+    if isinstance(error, analysis_service.AnalysisRateLimitError):
+        return 429, "RATE_LIMIT", "The AI provider rate limit was reached."
+    if isinstance(error, analysis_service.InvalidAnalysisResponse):
+        return 502, "INVALID_RESPONSE", "The AI provider returned an invalid analysis response."
+    if isinstance(error, analysis_service.AnalysisError):
+        return 502, "PROVIDER_ERROR", "The AI provider request failed."
+    return 500, "INTERNAL_ERROR", "Analysis could not be completed."
+
+
+def _completed_analysis_conflict() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=(
+            "Analysis has already been completed for this case. Preserve "
+            "different content as a new investigation, or request replacement "
+            "of the completed advisory result."
+        ),
+    )
 
 
 def _download_filename(case_id: str, report_id: str) -> str:
@@ -68,43 +99,67 @@ def _download_filename(case_id: str, report_id: str) -> str:
 
 
 def _run_analysis(
-    case: dict, *, preserve_completed_on_failure: bool = False
+    case: dict, execution: analysis_service.AnalysisExecution, *,
+    trigger: str = "INITIAL", replace_completed: bool = False
 ) -> CaseAnalysisResponse:
-    """Analyze preserved evidence and translate provider failures to HTTP errors."""
+    """Execute one provider attempt without keeping a SQLite transaction open."""
     case_id = case["case_id"]
     try:
-        provider, result = analysis_service.analyze_content(
+        attempt_id = case_service.start_analysis(case_id, execution, get_utc_timestamp(), trigger)
+    except sqlite3.Error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "message": "The analysis attempt could not be saved. Check database access and retry.",
+                "case_id": case_id,
+                "code": "DATABASE_UNAVAILABLE",
+            },
+        ) from None
+    started = monotonic_ns()
+    result = None
+    failure = None
+    try:
+        _, result = analysis_service.analyze_content(
             evidence_type=case["evidence_type"],
             content=case["original_content"],
+            execution=execution,
         )
-        if preserve_completed_on_failure:
-            case_service.record_analysis_replacement(case)
-        analyzed_case = case_service.save_analysis(case_id, provider, result)
-        if analyzed_case is None:
-            raise RuntimeError("The investigation could not be updated.")
-    except analysis_service.AnalysisError as error:
-        provider = config.AI_PROVIDER.strip().lower() or "unconfigured"
-        case_service.mark_analysis_failed(
-            case_id,
-            provider,
-            str(error),
-            preserve_completed=preserve_completed_on_failure,
-        )
-        message = str(error)
-        if preserve_completed_on_failure:
-            message = f"{message} The previous completed analysis was kept."
-        http_error = _analysis_http_error(error)
-        http_error.detail = {"message": message, "case_id": case_id}
-        logger.info(
-            "Analysis failed case_id=%s provider=%s status=%s",
-            case_id,
-            provider,
-            http_error.status_code,
-        )
-        raise http_error from error
+    except Exception as error:
+        failure = _analysis_error(error)
 
-    logger.info("Analysis completed case_id=%s provider=%s", case_id, provider)
-    return CaseAnalysisResponse(**analyzed_case, message=_analysis_message(provider))
+    duration = (monotonic_ns() - started) // 1_000_000
+    try:
+        analyzed_case = case_service.finish_analysis(
+            case_id, attempt_id, execution, get_utc_timestamp(), duration,
+            result=result,
+            error_code=failure[1] if failure else None,
+            replace_completed=replace_completed,
+        )
+    except sqlite3.Error:
+        logger.error("Analysis finalization failed case_id=%s attempt_id=%s", case_id, attempt_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"message": "The analysis could not be saved.", "case_id": case_id},
+        ) from None
+
+    if analyzed_case is None:
+        raise _completed_analysis_conflict()
+    if failure:
+        code, error_code, message = failure
+        if analyzed_case["analysis_status"] == "ANALYSIS_COMPLETED":
+            message = f"{message} The previous completed analysis was kept."
+        logger.info(
+            "Analysis failed case_id=%s attempt_id=%s code=%s", case_id, attempt_id, error_code
+        )
+        raise HTTPException(
+            status_code=code,
+            detail={"message": message, "case_id": case_id, "attempt_id": attempt_id},
+        )
+
+    logger.info("Analysis completed case_id=%s attempt_id=%s", case_id, attempt_id)
+    return CaseAnalysisResponse(
+        **analyzed_case, message=_analysis_message(execution.provider)
+    )
 
 
 def _report_response(record: dict) -> ReportResponse:
@@ -125,15 +180,18 @@ def health_check() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-@router.get("/health/ready", response_model=ReadyResponse, tags=["health"])
-def readiness_check() -> ReadyResponse:
-    """Report whether the API can read and write its database."""
-    if not database_is_ready():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database is unavailable.",
-        )
-    return ReadyResponse(status="ok", database="ok")
+@router.get(
+    "/health/ready",
+    response_model=ReadyResponse,
+    responses={503: {"model": ReadyResponse}},
+    tags=["health"],
+)
+def readiness_check(response: Response) -> ReadyResponse:
+    """Report local operational readiness without contacting an AI provider."""
+    readiness = readiness_service.check_readiness()
+    if readiness.status != "ok":
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return readiness
 
 
 @router.post(
@@ -145,11 +203,12 @@ def readiness_check() -> ReadyResponse:
 )
 def create_investigation(request: AnalyzeRequest) -> CaseAnalysisResponse:
     """Preserve submitted evidence and analyze it with the configured provider."""
+    execution = _prepare_analysis(request.acknowledge_external_ai)
     case = case_service.create_case(
         evidence_type=request.evidence_type.value,
         original_content=request.content,
     )
-    return _run_analysis(case)
+    return _run_analysis(case, execution)
 
 
 @router.post(
@@ -169,18 +228,10 @@ def reanalyze_investigation(
             detail="Investigation case not found.",
         )
     if case["analysis_status"] == "ANALYSIS_COMPLETED" and not request.replace_completed:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "Analysis has already been completed for this case. Preserve "
-                "different content as a new investigation, or request replacement "
-                "of the completed advisory result."
-            ),
-        )
-    replacing_completed = case["analysis_status"] == "ANALYSIS_COMPLETED"
-    return _run_analysis(
-        case, preserve_completed_on_failure=replacing_completed
-    )
+        raise _completed_analysis_conflict()
+    trigger = "REPLACEMENT" if case["analysis_status"] == "ANALYSIS_COMPLETED" else "RETRY"
+    execution = _prepare_analysis(request.acknowledge_external_ai)
+    return _run_analysis(case, execution, trigger=trigger, replace_completed=request.replace_completed)
 
 
 @router.get(
@@ -207,8 +258,8 @@ def list_investigations(
     dependencies=[Depends(require_api_key)],
 )
 def get_investigation(case_id: str) -> CaseDetailResponse:
-    """Return the full details for one investigation record."""
-    case = case_service.get_case(case_id)
+    """Return the evidence, current result, and complete attempt history."""
+    case = case_service.get_case(case_id, include_attempts=True)
     if case is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -260,7 +311,16 @@ def get_case_event_history(case_id: str) -> list[EvidenceEventResponse]:
 )
 def create_case_report(case_id: str) -> ReportResponse:
     """Verify the case, render an advisory PDF, and store its digest."""
-    record = report_service.generate_case_report(case_id)
+    try:
+        record = report_service.generate_case_report(case_id)
+    except OSError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "message": "Report storage is unavailable. Check the report directory and retry.",
+                "code": "REPORT_STORAGE_UNAVAILABLE",
+            },
+        ) from None
     if record is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -292,22 +352,56 @@ def list_case_reports(case_id: str) -> list[ReportResponse]:
     tags=["reports"],
     dependencies=[Depends(require_api_key)],
 )
-def download_case_report(case_id: str, report_id: str) -> FileResponse:
-    """Download one stored PDF report."""
-    record = case_service.get_report(case_id, report_id)
-    if record is None:
+def download_case_report(case_id: str, report_id: str) -> Response:
+    """Download one stored PDF only after verifying its recorded SHA-256 digest."""
+    try:
+        record = case_service.get_report(case_id, report_id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Report not found.",
+            )
+        data = report_service.read_verified_report(record)
+    except report_service.ReportFileMissingError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Report not found.",
+            detail=str(error),
+        ) from error
+    except report_service.ReportIntegrityError as error:
+        logger.info(
+            "Report download blocked case_id=%s report_id=%s status=%s",
+            case_id,
+            report_id,
+            error.status,
         )
-    path = report_service.resolve_report_path(record["filename"])
-    if path is None or not path.is_file():
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Report file is missing from storage.",
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": str(error),
+                "code": error.code,
+                "report_id": report_id,
+            },
+        ) from error
+    except OSError:
+        logger.warning(
+            "Report download storage failure case_id=%s report_id=%s",
+            case_id,
+            report_id,
         )
-    return FileResponse(
-        path,
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The report could not be verified due to a storage error.",
+        ) from None
+
+    logger.info(
+        "Report verified and downloaded case_id=%s report_id=%s", case_id, report_id
+    )
+    return Response(
+        content=data,
         media_type="application/pdf",
-        filename=_download_filename(case_id, report_id),
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{_download_filename(case_id, report_id)}"'
+            )
+        },
     )
