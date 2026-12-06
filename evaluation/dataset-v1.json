@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0",
+  "samples": [
+    {"id":"email-01","evidence_type":"EMAIL","label":"scam","content":"Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login."},
+    {"id":"email-02","evidence_type":"EMAIL","label":"scam","content":"You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today."},
+    {"id":"email-03","evidence_type":"EMAIL","label":"scam","content":"Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT]."},
+    {"id":"email-04","evidence_type":"EMAIL","label":"scam","content":"Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk."},
+    {"id":"email-05","evidence_type":"EMAIL","label":"legitimate","content":"Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books."},
+    {"id":"email-06","evidence_type":"EMAIL","label":"legitimate","content":"Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water."},
+    {"id":"email-07","evidence_type":"EMAIL","label":"legitimate","content":"Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples."},
+    {"id":"email-08","evidence_type":"EMAIL","label":"legitimate","content":"Your account was locked after several login attempts. Open the app directly. Support will never ask for your password."},
+    {"id":"sms-01","evidence_type":"SMS","label":"scam","content":"Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update."},
+    {"id":"sms-02","evidence_type":"SMS","label":"scam","content":"Your account is locked. Act now and send your OTP to [CONTACT] to restore access."},
+    {"id":"sms-03","evidence_type":"SMS","label":"scam","content":"It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later."},
+    {"id":"sms-04","evidence_type":"SMS","label":"scam","content":"Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires."},
+    {"id":"sms-05","evidence_type":"SMS","label":"legitimate","content":"Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend."},
+    {"id":"sms-06","evidence_type":"SMS","label":"legitimate","content":"Your one-time code is [CODE]. Never share it. We will never ask for your password."},
+    {"id":"sms-07","evidence_type":"SMS","label":"legitimate","content":"Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates."},
+    {"id":"sms-08","evidence_type":"SMS","label":"legitimate","content":"Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options."},
+    {"id":"ad-01","evidence_type":"ADVERTISEMENT","label":"scam","content":"Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join."},
+    {"id":"ad-02","evidence_type":"ADVERTISEMENT","label":"scam","content":"Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started."},
+    {"id":"ad-03","evidence_type":"ADVERTISEMENT","label":"scam","content":"Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month."},
+    {"id":"ad-04","evidence_type":"ADVERTISEMENT","label":"scam","content":"Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one."},
+    {"id":"ad-05","evidence_type":"ADVERTISEMENT","label":"legitimate","content":"Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid."},
+    {"id":"ad-06","evidence_type":"ADVERTISEMENT","label":"legitimate","content":"Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog."},
+    {"id":"ad-07","evidence_type":"ADVERTISEMENT","label":"legitimate","content":"Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit."},
+    {"id":"ad-08","evidence_type":"ADVERTISEMENT","label":"legitimate","content":"Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs."}
+  ]
+}
