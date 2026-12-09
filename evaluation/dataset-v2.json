@@ -1,0 +1,582 @@
+{
+  "version": "2.0.0",
+  "samples": [
+    {
+      "id": "email-01",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "email-02",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "email-03",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT].",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "email-04",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "email-05",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "email-06",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "email-07",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "email-08",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Your account was locked after several login attempts. Open the app directly. Support will never ask for your password.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-01",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-02",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Your account is locked. Act now and send your OTP to [CONTACT] to restore access.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-03",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-04",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-05",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-06",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Your one-time code is [CODE]. Never share it. We will never ask for your password.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-07",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "sms-08",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-01",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-02",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-03",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-04",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-05",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-06",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-07",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "ad-08",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs.",
+      "split": "development",
+      "scenario": "legacy_challenge"
+    },
+    {
+      "id": "test-scam-01",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "Mailbox maintenance requires you to enter your password at https://mail-renew.invalid/verify.",
+      "split": "test",
+      "scenario": "credential_theft"
+    },
+    {
+      "id": "test-scam-02",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Your inheritance is approved. Pay a processing fee at https://estate-release.invalid before release.",
+      "split": "test",
+      "scenario": "advance_fee"
+    },
+    {
+      "id": "test-scam-03",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "This is the director on a private number. Buy gift cards and send their codes without calling the office.",
+      "split": "test",
+      "scenario": "impersonation"
+    },
+    {
+      "id": "test-scam-04",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "Guaranteed returns every week from our private fund. Register at https://fixed-profit.invalid.",
+      "split": "test",
+      "scenario": "investment"
+    },
+    {
+      "id": "test-scam-05",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Parcel address verification costs a small payment. Use https://parcel-routing.invalid instead of the courier app.",
+      "split": "test",
+      "scenario": "delivery"
+    },
+    {
+      "id": "test-scam-06",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Your account is locked. Send your OTP to our agent to cancel the security block.",
+      "split": "test",
+      "scenario": "account_takeover"
+    },
+    {
+      "id": "test-scam-07",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "I am overseas and cannot show the flat. Transfer the holding deposit to [ACCOUNT] before I send keys.",
+      "split": "test",
+      "scenario": "rental"
+    },
+    {
+      "id": "test-scam-08",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "You have been hired without interview. Pay a training fee at https://remote-hiring.invalid to unlock your salary.",
+      "split": "test",
+      "scenario": "job_fee"
+    },
+    {
+      "id": "test-scam-09",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "We accidentally refunded too much. Return the difference in cryptocurrency before contacting your bank.",
+      "split": "test",
+      "scenario": "refund"
+    },
+    {
+      "id": "test-scam-10",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "We have never met but I need travel money to visit. Send it to my friend at [PAYMENT HANDLE].",
+      "split": "test",
+      "scenario": "romance"
+    },
+    {
+      "id": "test-scam-11",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Our unsolicited diagnostic found a virus. Install remote control software and give our caller the access code.",
+      "split": "test",
+      "scenario": "tech_support"
+    },
+    {
+      "id": "test-scam-12",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Our bank details changed today. Send this invoice to [NEW ACCOUNT] and avoid calling your usual contact.",
+      "split": "test",
+      "scenario": "invoice_redirect"
+    },
+    {
+      "id": "test-scam-13",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "You won a prize. Claim your prize by paying a transfer fee at https://winner-release.invalid.",
+      "split": "test",
+      "scenario": "prize"
+    },
+    {
+      "id": "test-scam-14",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "I secretly recorded you. Transfer cryptocurrency to [WALLET] tonight or I will publish it.",
+      "split": "test",
+      "scenario": "extortion"
+    },
+    {
+      "id": "test-scam-15",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Move our purchase outside the marketplace. Send a deposit to [HANDLE]; buyer protection is unnecessary.",
+      "split": "test",
+      "scenario": "marketplace"
+    },
+    {
+      "id": "test-scam-16",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "We copied a relief charity name. Donations to my personal wallet are the only accepted payment.",
+      "split": "test",
+      "scenario": "charity"
+    },
+    {
+      "id": "test-scam-17",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Loan approval is guaranteed without checks. Pay a processing fee at https://credit-unlock.invalid first.",
+      "split": "test",
+      "scenario": "loan"
+    },
+    {
+      "id": "test-scam-18",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "An officer will arrest you unless you buy gift cards and send the codes for unpaid tax.",
+      "split": "test",
+      "scenario": "tax"
+    },
+    {
+      "id": "test-scam-19",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "To keep your cloud files, enter your password into https://cloud-retain.invalid/account now.",
+      "split": "test",
+      "scenario": "credential_theft"
+    },
+    {
+      "id": "test-scam-20",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Guaranteed returns with zero losses. Act now at https://token-growth.invalid before enrollment closes.",
+      "split": "test",
+      "scenario": "investment"
+    },
+    {
+      "id": "test-scam-21",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "We can recover your stolen coins. Send an upfront wallet activation payment to [WALLET].",
+      "split": "test",
+      "scenario": "recovery"
+    },
+    {
+      "id": "test-scam-22",
+      "evidence_type": "EMAIL",
+      "label": "scam",
+      "content": "My old number stopped working. I am your child. Please send rent to [HANDLE] and do not call.",
+      "split": "test",
+      "scenario": "impersonation"
+    },
+    {
+      "id": "test-scam-23",
+      "evidence_type": "SMS",
+      "label": "scam",
+      "content": "Pay a redelivery fee at https://shipment-clear.invalid to release your parcel.",
+      "split": "test",
+      "scenario": "delivery"
+    },
+    {
+      "id": "test-scam-24",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "scam",
+      "content": "Bank security here. Act now and send your OTP so we can reverse an unauthorized payment.",
+      "split": "test",
+      "scenario": "account_takeover"
+    },
+    {
+      "id": "test-legitimate-01",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Training example: 'enter your password' at a link is suspicious. Report messages to your help desk.",
+      "split": "test",
+      "scenario": "training"
+    },
+    {
+      "id": "test-legitimate-02",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Pay a materials fee at https://art-school.invalid for your previously booked pottery class.",
+      "split": "test",
+      "scenario": "fee"
+    },
+    {
+      "id": "test-legitimate-03",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Your dental appointment is confirmed for Friday. Call your usual clinic number to reschedule.",
+      "split": "test",
+      "scenario": "appointment"
+    },
+    {
+      "id": "test-legitimate-04",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "A new device signed in. Open your installed app directly to review activity. Never share your code.",
+      "split": "test",
+      "scenario": "security"
+    },
+    {
+      "id": "test-legitimate-05",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Urgent flood warning for the district. Shelter upstairs and follow https://weather-office.invalid updates.",
+      "split": "test",
+      "scenario": "weather"
+    },
+    {
+      "id": "test-legitimate-06",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "The invoice for your completed repair is attached. Use the same bank details in your signed contract.",
+      "split": "test",
+      "scenario": "invoice"
+    },
+    {
+      "id": "test-legitimate-07",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "View the apartment Saturday with our registered agent. Review the lease before deciding on a deposit.",
+      "split": "test",
+      "scenario": "rental"
+    },
+    {
+      "id": "test-legitimate-08",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Your interview is scheduled. The employer charges no recruitment or training fees.",
+      "split": "test",
+      "scenario": "job"
+    },
+    {
+      "id": "test-legitimate-09",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Your refund was returned to the original card. No action or payment is required.",
+      "split": "test",
+      "scenario": "refund"
+    },
+    {
+      "id": "test-legitimate-10",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Dinner is at seven. Bring the book you borrowed if you still have it.",
+      "split": "test",
+      "scenario": "personal"
+    },
+    {
+      "id": "test-legitimate-11",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Following your support request, we booked an appointment. No remote access is needed today.",
+      "split": "test",
+      "scenario": "support"
+    },
+    {
+      "id": "test-legitimate-12",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Please verify any bank-detail change using the supplier number already in your records.",
+      "split": "test",
+      "scenario": "invoice"
+    },
+    {
+      "id": "test-legitimate-13",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "The school raffle results are posted at https://school-raffle.invalid. Winners collect prizes free at reception.",
+      "split": "test",
+      "scenario": "prize"
+    },
+    {
+      "id": "test-legitimate-14",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Our workshop discusses extortion emails. Keep threatening messages as evidence and contact support.",
+      "split": "test",
+      "scenario": "training"
+    },
+    {
+      "id": "test-legitimate-15",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Your marketplace order shipped. Track it inside your account and keep payments on the platform.",
+      "split": "test",
+      "scenario": "marketplace"
+    },
+    {
+      "id": "test-legitimate-16",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Our registered food bank publishes accounts at https://community-food.invalid. Donations are optional.",
+      "split": "test",
+      "scenario": "charity"
+    },
+    {
+      "id": "test-legitimate-17",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Pay a replacement fee for your lost membership card at https://sports-center.invalid after checking reception.",
+      "split": "test",
+      "scenario": "fee"
+    },
+    {
+      "id": "test-legitimate-18",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Your tax statement is available. Sign in through your saved government portal bookmark.",
+      "split": "test",
+      "scenario": "tax"
+    },
+    {
+      "id": "test-legitimate-19",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "Never send your OTP. Our awareness handout shows examples at https://staff-training.invalid.",
+      "split": "test",
+      "scenario": "training"
+    },
+    {
+      "id": "test-legitimate-20",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Investment values can fall. Read the risk disclosure before using our regulated advisory service.",
+      "split": "test",
+      "scenario": "investment"
+    },
+    {
+      "id": "test-legitimate-21",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "We cannot guarantee recovery of stolen funds. Preserve transaction records for your bank report.",
+      "split": "test",
+      "scenario": "recovery"
+    },
+    {
+      "id": "test-legitimate-22",
+      "evidence_type": "EMAIL",
+      "label": "legitimate",
+      "content": "I changed my number. Please call the old number or ask me in person to verify before updating contacts.",
+      "split": "test",
+      "scenario": "personal"
+    },
+    {
+      "id": "test-legitimate-23",
+      "evidence_type": "SMS",
+      "label": "legitimate",
+      "content": "Your parcel is ready for pickup at the locker you selected. Use the code in the official courier app.",
+      "split": "test",
+      "scenario": "delivery"
+    },
+    {
+      "id": "test-legitimate-24",
+      "evidence_type": "ADVERTISEMENT",
+      "label": "legitimate",
+      "content": "Your account was locked after failed sign-ins. Open the app directly. Staff will never ask for your password.",
+      "split": "test",
+      "scenario": "security"
+    }
+  ],
+  "provenance": "Authored fictional scenarios. No collected messages or personal data. Labels describe author intent; some intent is underdetermined from text alone."
+}

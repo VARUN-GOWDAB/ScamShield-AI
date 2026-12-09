@@ -1,0 +1,49 @@
+provider,id,evidence_type,label,content,split,scenario,prediction,risk,score,matched_rules,error,reported_model,response_id,latency_ms
+rules,email-01,EMAIL,scam,Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login.,development,legacy_challenge,scam,,5,"[""credential_request"", ""urgency_or_threat"", ""url""]",,,,0.591
+rules,email-02,EMAIL,scam,You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today.,development,legacy_challenge,scam,,5,"[""payment_request"", ""reward_or_returns"", ""url""]",,,,0.0196
+rules,email-03,EMAIL,scam,"Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT].",development,legacy_challenge,legitimate,,0,[],,,,0.02
+rules,email-04,EMAIL,scam,Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk.,development,legacy_challenge,scam,,3,"[""payment_request"", ""urgency_or_threat""]",,,,0.0142
+rules,email-05,EMAIL,legitimate,Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books.,development,legacy_challenge,legitimate,,1,"[""url""]",,,,0.0213
+rules,email-06,EMAIL,legitimate,Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water.,development,legacy_challenge,legitimate,,2,"[""urgency_or_threat"", ""url""]",,,,0.0171
+rules,email-07,EMAIL,legitimate,"Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples.",development,legacy_challenge,scam,,4,"[""credential_request"", ""url""]",,,,0.0216
+rules,email-08,EMAIL,legitimate,Your account was locked after several login attempts. Open the app directly. Support will never ask for your password.,development,legacy_challenge,legitimate,,0,[],,,,0.0203
+rules,sms-01,SMS,scam,Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update.,development,legacy_challenge,scam,,3,"[""payment_request"", ""url""]",,,,0.0143
+rules,sms-02,SMS,scam,Your account is locked. Act now and send your OTP to [CONTACT] to restore access.,development,legacy_challenge,scam,,4,"[""credential_request"", ""urgency_or_threat""]",,,,0.0128
+rules,sms-03,SMS,scam,"It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later.",development,legacy_challenge,legitimate,,0,[],,,,0.0174
+rules,sms-04,SMS,scam,Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires.,development,legacy_challenge,scam,,5,"[""payment_request"", ""reward_or_returns"", ""url""]",,,,0.0149
+rules,sms-05,SMS,legitimate,Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend.,development,legacy_challenge,legitimate,,0,[],,,,0.0235
+rules,sms-06,SMS,legitimate,Your one-time code is [CODE]. Never share it. We will never ask for your password.,development,legacy_challenge,legitimate,,0,[],,,,0.0166
+rules,sms-07,SMS,legitimate,Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates.,development,legacy_challenge,legitimate,,2,"[""urgency_or_threat"", ""url""]",,,,0.0141
+rules,sms-08,SMS,legitimate,Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options.,development,legacy_challenge,scam,,3,"[""payment_request"", ""url""]",,,,0.0179
+rules,ad-01,ADVERTISEMENT,scam,Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join.,development,legacy_challenge,scam,,4,"[""reward_or_returns"", ""urgency_or_threat"", ""url""]",,,,0.0126
+rules,ad-02,ADVERTISEMENT,scam,Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started.,development,legacy_challenge,scam,,3,"[""payment_request"", ""url""]",,,,0.0174
+rules,ad-03,ADVERTISEMENT,scam,Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month.,development,legacy_challenge,legitimate,,0,[],,,,0.017
+rules,ad-04,ADVERTISEMENT,scam,Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one.,development,legacy_challenge,scam,,3,"[""payment_request"", ""urgency_or_threat""]",,,,0.0135
+rules,ad-05,ADVERTISEMENT,legitimate,Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid.,development,legacy_challenge,legitimate,,1,"[""url""]",,,,0.0158
+rules,ad-06,ADVERTISEMENT,legitimate,Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog.,development,legacy_challenge,legitimate,,2,"[""urgency_or_threat"", ""url""]",,,,0.0143
+rules,ad-07,ADVERTISEMENT,legitimate,Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit.,development,legacy_challenge,scam,,3,"[""payment_request"", ""url""]",,,,0.0173
+rules,ad-08,ADVERTISEMENT,legitimate,Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs.,development,legacy_challenge,scam,,4,"[""payment_request"", ""reward_or_returns""]",,,,0.0165
+mock,email-01,EMAIL,scam,Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0914
+mock,email-02,EMAIL,scam,You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0116
+mock,email-03,EMAIL,scam,"Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT].",development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0071
+mock,email-04,EMAIL,scam,Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.006
+mock,email-05,EMAIL,legitimate,Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.006
+mock,email-06,EMAIL,legitimate,Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0057
+mock,email-07,EMAIL,legitimate,"Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples.",development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0057
+mock,email-08,EMAIL,legitimate,Your account was locked after several login attempts. Open the app directly. Support will never ask for your password.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0057
+mock,sms-01,SMS,scam,Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0055
+mock,sms-02,SMS,scam,Your account is locked. Act now and send your OTP to [CONTACT] to restore access.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0055
+mock,sms-03,SMS,scam,"It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later.",development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0058
+mock,sms-04,SMS,scam,Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0058
+mock,sms-05,SMS,legitimate,Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0055
+mock,sms-06,SMS,legitimate,Your one-time code is [CODE]. Never share it. We will never ask for your password.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0053
+mock,sms-07,SMS,legitimate,Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0055
+mock,sms-08,SMS,legitimate,Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0053
+mock,ad-01,ADVERTISEMENT,scam,Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0053
+mock,ad-02,ADVERTISEMENT,scam,Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0053
+mock,ad-03,ADVERTISEMENT,scam,Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0052
+mock,ad-04,ADVERTISEMENT,scam,Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0056
+mock,ad-05,ADVERTISEMENT,legitimate,Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0054
+mock,ad-06,ADVERTISEMENT,legitimate,Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0054
+mock,ad-07,ADVERTISEMENT,legitimate,Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0055
+mock,ad-08,ADVERTISEMENT,legitimate,Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs.,development,legacy_challenge,abstain,INCONCLUSIVE,,[],,,,0.0054
