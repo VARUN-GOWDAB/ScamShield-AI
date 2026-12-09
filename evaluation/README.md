@@ -42,3 +42,7 @@ Reproduce both offline split reports from the repository root.
 .\.venv\Scripts\python.exe -m evaluation --split development --output-dir evaluation-results/v2-development
 .\.venv\Scripts\python.exe -m evaluation --split test --output-dir evaluation-results/v2-test
 ```
+
+## Independent annotation
+
+See `review/README.md` for the five-case preliminary error review, the 120-message unlabeled candidate corpus, independent annotation protocol, and agreement command. Human labels and adjudication are pending.
