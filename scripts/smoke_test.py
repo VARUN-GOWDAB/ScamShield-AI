@@ -1,6 +1,7 @@
 """Submit fictional evidence through a real headless Streamlit browser."""
 
 import argparse
+import io
 import os
 import signal
 import socket
@@ -14,6 +15,7 @@ from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
 from playwright.sync_api import expect, sync_playwright
+from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
@@ -125,6 +127,27 @@ def run(storage: Path, logs: Path, channel: str | None) -> None:
                     )
                     expect(page.get_by_role("heading", name="Not assessed by mock provider")).to_be_visible()
                     expect(page.get_by_text("INCONCLUSIVE", exact=True)).to_be_visible()
+                    page.get_by_role("button", name="Open this investigation", exact=True).click()
+                    expect(page.get_by_role("button", name="Verify integrity", exact=True)).to_be_visible()
+                    expect(page.get_by_text("AI analysis provenance", exact=True)).to_be_visible()
+                    expect(page.get_by_test_id("stApp")).to_have_attribute("data-test-script-state", "notRunning")
+                    page.get_by_role("button", name="Verify integrity", exact=True).click()
+                    expect(page.get_by_text("VERIFIED", exact=True)).to_be_visible()
+                    expect(page.get_by_test_id("stApp")).to_have_attribute("data-test-script-state", "notRunning")
+                    page.get_by_role("button", name="Generate PDF report", exact=True).click()
+                    download_button = page.get_by_role("button", name="Download latest generated PDF", exact=True)
+                    expect(download_button).to_be_visible()
+                    expect(page.get_by_test_id("stApp")).to_have_attribute("data-test-script-state", "notRunning")
+                    with page.expect_download() as pending_download:
+                        download_button.click()
+                    download = pending_download.value
+                    downloaded = Path(download.path()).read_bytes()
+                    if not downloaded.startswith(b"%PDF"):
+                        raise AssertionError("Downloaded report is not a PDF.")
+                    reader = PdfReader(io.BytesIO(downloaded))
+                    text = "\n".join(part.extract_text() or "" for part in reader.pages)
+                    if not reader.pages or "Fictional alert" not in text:
+                        raise AssertionError("Downloaded PDF does not include the submitted evidence.")
                 finally:
                     browser.close()
     except BaseException:
@@ -132,7 +155,7 @@ def run(storage: Path, logs: Path, channel: str | None) -> None:
             print(f"\n--- {log.name} ---\n{log.read_text(encoding='utf-8', errors='replace')}",
                   file=sys.stderr)
         raise
-    print("Browser smoke passed: submitted fictional evidence and displayed the mock analysis result.")
+    print("Browser smoke passed: fictional submission, case provenance, integrity verification, and readable PDF download.")
 
 
 def main() -> None:

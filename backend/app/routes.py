@@ -46,12 +46,12 @@ def require_api_key(provided: str | None = Depends(api_key_header)) -> None:
 
 def _prepare_analysis(acknowledged: bool) -> analysis_service.AnalysisExecution:
     execution = analysis_service.prepare_execution()
-    if execution.provider == "openai" and not acknowledged:
+    if execution.provider in {"openai", "openrouter"} and not acknowledged:
         raise HTTPException(
             status_code=403,
             detail={
                 "code": "EXTERNAL_AI_ACKNOWLEDGMENT_REQUIRED",
-                "message": "Acknowledge that the evidence will be sent to OpenAI to continue.",
+                "message": f"Acknowledge that the evidence will be sent to {execution.provider} to continue.",
             },
         )
     return execution

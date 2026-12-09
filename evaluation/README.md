@@ -25,3 +25,24 @@ For AI output, HIGH and MEDIUM map to scam, LOW maps to legitimate, and INCONCLU
 With `OPENAI_API_KEY` and `OPENAI_MODEL` configured privately, adding `--live-openai` explicitly authorizes the existing OpenAI adapter to send this bundled corpus's evidence text and type, along with the configured model, application instructions, and output schema. This can incur charges. The adapter requests `store=False`. Provider retention is outside this harness's verification. Temperature and seed are unset by the production adapter. Results record the prompt version and fingerprint, model, dataset fingerprint, UTC timestamp, output and timeout settings, and any returned provider identifiers.
 
 An incomplete live run exports sanitized failure classifications and diagnostic rows, withholds aggregate live performance, and exits nonzero. Automated tests use offline logic and mocked provider behavior only.
+
+## Version 2 splits and uncertainty
+
+The default command now selects the 48-message test split of dataset 2.0.0. The original 24 version-1 messages form the development split. All 48 test messages are newly authored fictional examples, balanced across labels and evidence types. Scenarios include credential theft, invoice redirection, investment fraud, rental and job fees, impersonation, recovery fraud, extortion, and legitimate security, training, fee, and transaction messages. Labels record author intent. Some messages cannot establish that intent from text alone.
+
+Use `--split development` for development, `--split test` for final reporting, or `--split all` for diagnostics. `--dataset evaluation/dataset-v1.json --split development` reproduces the legacy corpus. Dataset validation rejects duplicate IDs and exact normalized content. Evidence-type and scenario slices identify error patterns in JSON and Markdown.
+
+The rule implementation and threshold were frozen before running the new test split. Do not tune against its results. Future tuning requires a newly versioned independent test set. The same author created development and test examples, so separation does not establish independence from author bias. These are fixed synthetic splits without external adjudication or a representative sampling frame. Exact duplicate checks do not detect semantic overlap.
+
+Accuracy, scam precision, and scam recall include two-sided 95% Wilson score intervals. Undefined denominators yield null. These intervals describe binomial sampling uncertainty under independent-trial assumptions. They do not quantify author bias, label ambiguity, population performance, or uncertainty in F1. Small scenario slices are descriptive. Mock scores and intervals remain pipeline checks. Live-provider comparison requires a separately authorized run and cannot be inferred from mock output.
+
+Reproduce both offline split reports from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation --split development --output-dir evaluation-results/v2-development
+.\.venv\Scripts\python.exe -m evaluation --split test --output-dir evaluation-results/v2-test
+```
+
+## Independent annotation
+
+See `review/README.md` for the five-case preliminary error review, the 120-message unlabeled candidate corpus, independent annotation protocol, and agreement command. Human labels and adjudication are pending.

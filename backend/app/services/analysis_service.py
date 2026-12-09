@@ -74,7 +74,7 @@ class AnalysisExecution:
 def _metadata_identifier(value: Any) -> str | None:
     if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_.:/-]{1,256}", value):
         return None
-    if any(key and key in value for key in (config.OPENAI_API_KEY, config.SCAMSHIELD_API_KEY)):
+    if any(key and key in value for key in (config.OPENAI_API_KEY, config.OPENROUTER_API_KEY, config.SCAMSHIELD_API_KEY)):
         return None
     return value
 
@@ -82,7 +82,7 @@ def _metadata_identifier(value: Any) -> str | None:
 def prepare_execution(*, provider: str | None = None) -> AnalysisExecution:
     """Snapshot the same instruction configuration the provider call will use."""
     provider = (config.AI_PROVIDER if provider is None else provider).strip().lower()
-    if provider == "openai":
+    if provider in {"openai", "openrouter"}:
         instructions = {
             "instructions": ANALYSIS_INSTRUCTIONS,
             "max_output_tokens": 1500,
@@ -96,10 +96,13 @@ def prepare_execution(*, provider: str | None = None) -> AnalysisExecution:
             },
             "tools": [],
         }
+        if provider == "openrouter":
+            instructions["max_output_tokens"] = 6000
+            instructions["extra_body"] = {"provider": {"require_parameters": True}}
         return AnalysisExecution(
-            provider="openai",
-            configured_model=config.OPENAI_MODEL or None,
-            prompt_version=ANALYSIS_PROMPT_VERSION,
+            provider=provider,
+            configured_model=config.provider_model(provider) or None,
+            prompt_version="openrouter-v1" if provider == "openrouter" else ANALYSIS_PROMPT_VERSION,
             prompt_sha256=generate_sha256(json.dumps(instructions, ensure_ascii=False)),
             instructions=instructions,
         )
@@ -148,6 +151,15 @@ def _create_openai_client() -> OpenAI:
     )
 
 
+def _create_openrouter_client() -> OpenAI:
+    return OpenAI(
+        api_key=config.OPENROUTER_API_KEY,
+        base_url="https://openrouter.ai/api/v1",
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        max_retries=0,
+    )
+
+
 def _validate_quotes(result: ScamAnalysis, content: str) -> None:
     for indicator in result.indicators:
         if not indicator.evidence_quote or indicator.evidence_quote not in content:
@@ -164,7 +176,7 @@ def _analyze_with_openai(
     if issue:
         raise AnalysisConfigurationError(issue)
     try:
-        client = _create_openai_client()
+        client = _create_openrouter_client() if execution.provider == "openrouter" else _create_openai_client()
         response = client.responses.create(
             model=execution.configured_model,
             input=json.dumps(
@@ -215,10 +227,10 @@ def analyze_content(
     execution = execution or prepare_execution()
     if execution.provider == "mock" and execution.mock_output is not None:
         return "mock", ScamAnalysis.model_validate_json(execution.mock_output)
-    if execution.provider == "openai":
-        return "openai", _analyze_with_openai(evidence_type, content, execution)
+    if execution.provider in {"openai", "openrouter"}:
+        return execution.provider, _analyze_with_openai(evidence_type, content, execution)
     raise AnalysisConfigurationError(
-        "AI_PROVIDER must be either 'mock' or 'openai'."
+        "AI_PROVIDER must be 'mock', 'openai', or 'openrouter'."
     )
 
 

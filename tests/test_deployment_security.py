@@ -234,8 +234,14 @@ def test_client_refuses_redirect_before_forwarding_server_key():
     session.request.assert_called_once()
 
 
-def test_frontend_disclosure_and_server_only_configuration(isolated, monkeypatch):
+@pytest.mark.parametrize("selected_provider", ["openai", "openrouter"])
+def test_frontend_disclosure_and_server_only_configuration(isolated, monkeypatch, selected_provider):
     provider = configure_mocked_openai(monkeypatch)
+    if selected_provider == "openrouter":
+        monkeypatch.setattr(config, "AI_PROVIDER", "openrouter")
+        monkeypatch.setattr(config, "OPENROUTER_API_KEY", "router-test-key")
+        monkeypatch.setattr(config, "OPENROUTER_MODEL", "vendor/test-model")
+        monkeypatch.setattr(analysis_service, "_create_openrouter_client", lambda: SimpleNamespace(responses=SimpleNamespace(create=provider)))
     monkeypatch.setattr(config, "SCAMSHIELD_API_KEY", KEY)
     monkeypatch.setenv("SCAMSHIELD_API_KEY", KEY)
     with TestClient(create_app()) as client:
@@ -250,7 +256,7 @@ def test_frontend_disclosure_and_server_only_configuration(isolated, monkeypatch
         assert KEY not in str(frontend)
         frontend.text_area(key="draft_content").set_value(EVIDENCE).run()
         provider.assert_not_called()
-        action = next(b for b in frontend.button if b.label == "Acknowledge and send to OpenAI")
+        action = next(b for b in frontend.button if b.label == ("Acknowledge and send to OpenRouter" if selected_provider == "openrouter" else "Acknowledge and send to OpenAI"))
         action.click().run()
         assert any("Evidence preserved" in success.value for success in frontend.success)
         provider.assert_called_once()

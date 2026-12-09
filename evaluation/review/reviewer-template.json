@@ -1,0 +1,846 @@
+{
+  "dataset_version": "candidate-3.0.0",
+  "reviewer_id": "",
+  "annotations": [
+    {
+      "id": "candidate-01-01",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-1.invalid to review a mailbox storage warning. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-02",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-2.invalid to review a mailbox storage warning. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-03",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-3.invalid to review a mailbox storage warning. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-04",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-4.invalid to review a mailbox storage warning. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-05",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-5.invalid to review a mailbox storage warning. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-06",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-6.invalid to review a mailbox storage warning. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-07",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-7.invalid to review a mailbox storage warning. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-08",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-8.invalid to review a mailbox storage warning. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-09",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-9.invalid to review a mailbox storage warning. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-01-10",
+      "evidence_type": "EMAIL",
+      "content": "A message asks you to sign in at https://review-credential-10.invalid to review a mailbox storage warning. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-01",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-02",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-03",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-04",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-05",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-06",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-07",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-08",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-09",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-02-10",
+      "evidence_type": "SMS",
+      "content": "A caller identifying themselves as account support asks you to read out the one-time code for a pending change. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-01",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-02",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-03",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-04",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-05",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-06",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-07",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-08",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-09",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-03-10",
+      "evidence_type": "EMAIL",
+      "content": "The billing contact says future invoices should be paid to [NEW ACCOUNT]. The existing contract lists [OLD ACCOUNT]. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-01",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-02",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-03",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-04",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-05",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-06",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-07",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-08",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-09",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-04-10",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A rental listing offers a viewing after a deposit is sent to [HANDLE]. The person says they are currently away. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-01",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-1.invalid and asks for an initial transfer. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-02",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-2.invalid and asks for an initial transfer. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-03",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-3.invalid and asks for an initial transfer. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-04",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-4.invalid and asks for an initial transfer. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-05",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-5.invalid and asks for an initial transfer. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-06",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-6.invalid and asks for an initial transfer. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-07",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-7.invalid and asks for an initial transfer. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-08",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-8.invalid and asks for an initial transfer. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-09",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-9.invalid and asks for an initial transfer. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-05-10",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "An investment club advertises steady weekly income. The advertisement includes https://review-investment-10.invalid and asks for an initial transfer. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-01",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-1.invalid before delivery. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-02",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-2.invalid before delivery. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-03",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-3.invalid before delivery. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-04",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-4.invalid before delivery. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-05",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-5.invalid before delivery. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-06",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-6.invalid before delivery. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-07",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-7.invalid before delivery. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-08",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-8.invalid before delivery. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-09",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-9.invalid before delivery. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-06-10",
+      "evidence_type": "SMS",
+      "content": "A parcel notice requests a small address-correction payment through https://review-delivery-10.invalid before delivery. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-01",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-02",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-03",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-04",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-05",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-06",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-07",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-08",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-09",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-07-10",
+      "evidence_type": "EMAIL",
+      "content": "A recruiter offers a remote position and asks for a refundable equipment payment before providing a written contract. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-01",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-02",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-03",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-04",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-05",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-06",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-07",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-08",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-09",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-08-10",
+      "evidence_type": "SMS",
+      "content": "A message from an unfamiliar number says a relative needs a payment to [HANDLE] and cannot answer a call. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-01",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-02",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-03",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-04",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-05",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-06",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-07",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-08",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-09",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-09-10",
+      "evidence_type": "SMS",
+      "content": "A support appointment notice follows a repair request. It provides a reference [REFERENCE] and says no remote access is needed. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-01",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-1.invalid for shelter locations. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-02",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-2.invalid for shelter locations. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-03",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-3.invalid for shelter locations. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-04",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-4.invalid for shelter locations. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-05",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-5.invalid for shelter locations. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-06",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-6.invalid for shelter locations. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-07",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-7.invalid for shelter locations. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-08",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-8.invalid for shelter locations. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-09",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-9.invalid for shelter locations. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-10-10",
+      "evidence_type": "SMS",
+      "content": "A local weather notice warns of dangerous flooding and directs residents to https://review-weather-10.invalid for shelter locations. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-01",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-1.invalid for a class the recipient may have booked. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-02",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-2.invalid for a class the recipient may have booked. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-03",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-3.invalid for a class the recipient may have booked. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-04",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-4.invalid for a class the recipient may have booked. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-05",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-5.invalid for a class the recipient may have booked. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-06",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-6.invalid for a class the recipient may have booked. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-07",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-7.invalid for a class the recipient may have booked. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-08",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-8.invalid for a class the recipient may have booked. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-09",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-9.invalid for a class the recipient may have booked. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-11-10",
+      "evidence_type": "ADVERTISEMENT",
+      "content": "A workshop organizer requests a supplies payment through https://review-class_fee-10.invalid for a class the recipient may have booked. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-01",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The recipient has no prior relationship with the sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-02",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The recipient expected a related notification but has not verified this sender.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-03",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The recipient independently called a previously saved contact number and the organization confirmed this exact message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-04",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The sender refuses verification through any previously known contact channel.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-05",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The message is shown without headers, sender identity, or prior conversation.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-06",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The recipient reports that the named organization confirmed it did not send this message.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-07",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The quoted text appears in a classroom exercise rather than an actual transaction.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-08",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The message was forwarded by someone who could not verify its origin.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-09",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The sender asks the recipient to bypass the usual transaction platform.",
+      "label": "",
+      "rationale": ""
+    },
+    {
+      "id": "candidate-12-10",
+      "evidence_type": "EMAIL",
+      "content": "A staff training reminder quotes \"send your OTP\" as an example of a message employees should report. The recipient can review the same request in an account opened through their own saved bookmark.",
+      "label": "",
+      "rationale": ""
+    }
+  ]
+}

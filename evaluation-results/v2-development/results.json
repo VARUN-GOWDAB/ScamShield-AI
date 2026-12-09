@@ -1,0 +1,1529 @@
+{
+  "dataset_version": "2.0.0",
+  "split": "development",
+  "sample_count": 24,
+  "dataset_sha256": "b2681260315f4aafd714218c57efab28a824890c60d8cfa0d085a8ee98093341",
+  "run_timestamp": "2026-12-09T12:31:50.408922+00:00",
+  "live_openai_authorized": false,
+  "python_version": "3.12.7",
+  "openai_sdk_version": "3.46.0",
+  "runs": [
+    {
+      "provider": "rules",
+      "purpose": "Detection baseline on the bundled synthetic dataset.",
+      "completed": true,
+      "model": null,
+      "implementation_version": "rules-v1",
+      "prompt_version": null,
+      "prompt_sha256": null,
+      "settings": {
+        "threshold": 3,
+        "rules": [
+          [
+            "credential_request",
+            3,
+            "\\b(?:enter|send|share|provide)\\s+(?:me\\s+)?(?:your\\s+)?(?:password|otp|one-time code)\\b"
+          ],
+          [
+            "payment_request",
+            2,
+            "\\b(?:pay\\s+(?:a|the)\\s+\\w+\\s+fee|buy\\s+gift cards)\\b"
+          ],
+          [
+            "reward_or_returns",
+            2,
+            "\\b(?:claim your prize|you won a prize|guaranteed returns)\\b"
+          ],
+          [
+            "urgency_or_threat",
+            1,
+            "\\b(?:urgent|act now|limited time|account is locked|will be suspended)\\b"
+          ],
+          [
+            "url",
+            1,
+            "https?://[^\\s]+"
+          ]
+        ]
+      },
+      "metrics": {
+        "total": 24,
+        "accuracy": 0.7083333333333334,
+        "intervals_95": {
+          "method": "Wilson score; synthetic sample assumptions limit interpretation",
+          "accuracy": [
+            0.5083230633550337,
+            0.8508535180303913
+          ],
+          "precision": [
+            0.42369343180549035,
+            0.8731929634428948
+          ],
+          "recall": [
+            0.46769466506643426,
+            0.9110583316059453
+          ]
+        },
+        "precision": 0.6923076923076923,
+        "recall": 0.75,
+        "f1": 0.72,
+        "classified": 24,
+        "abstained": 0,
+        "failed": 0,
+        "confusion_matrix": {
+          "scam": {
+            "scam": 9,
+            "legitimate": 3,
+            "abstain": 0,
+            "error": 0
+          },
+          "legitimate": {
+            "scam": 4,
+            "legitimate": 8,
+            "abstain": 0,
+            "error": 0
+          }
+        },
+        "per_class": {
+          "scam": {
+            "support": 12,
+            "precision": 0.6923076923076923,
+            "recall": 0.75,
+            "f1": 0.72
+          },
+          "legitimate": {
+            "support": 12,
+            "precision": 0.7272727272727273,
+            "recall": 0.6666666666666666,
+            "f1": 0.6956521739130435
+          }
+        },
+        "latency_ms": {
+          "mean": 0.040875,
+          "median": 0.017050000000000003,
+          "max": 0.591
+        },
+        "false_positives": [
+          "email-07",
+          "sms-08",
+          "ad-07",
+          "ad-08"
+        ],
+        "false_negatives": [
+          "email-03",
+          "sms-03",
+          "ad-03"
+        ]
+      },
+      "predictions": [
+        {
+          "id": "email-01",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 5,
+          "matched_rules": [
+            "credential_request",
+            "urgency_or_threat",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.591
+        },
+        {
+          "id": "email-02",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 5,
+          "matched_rules": [
+            "payment_request",
+            "reward_or_returns",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0196
+        },
+        {
+          "id": "email-03",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT].",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 0,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.02
+        },
+        {
+          "id": "email-04",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 3,
+          "matched_rules": [
+            "payment_request",
+            "urgency_or_threat"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0142
+        },
+        {
+          "id": "email-05",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 1,
+          "matched_rules": [
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0213
+        },
+        {
+          "id": "email-06",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 2,
+          "matched_rules": [
+            "urgency_or_threat",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0171
+        },
+        {
+          "id": "email-07",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 4,
+          "matched_rules": [
+            "credential_request",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0216
+        },
+        {
+          "id": "email-08",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Your account was locked after several login attempts. Open the app directly. Support will never ask for your password.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 0,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0203
+        },
+        {
+          "id": "sms-01",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 3,
+          "matched_rules": [
+            "payment_request",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0143
+        },
+        {
+          "id": "sms-02",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "Your account is locked. Act now and send your OTP to [CONTACT] to restore access.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 4,
+          "matched_rules": [
+            "credential_request",
+            "urgency_or_threat"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0128
+        },
+        {
+          "id": "sms-03",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 0,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0174
+        },
+        {
+          "id": "sms-04",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 5,
+          "matched_rules": [
+            "payment_request",
+            "reward_or_returns",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0149
+        },
+        {
+          "id": "sms-05",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 0,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0235
+        },
+        {
+          "id": "sms-06",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Your one-time code is [CODE]. Never share it. We will never ask for your password.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 0,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0166
+        },
+        {
+          "id": "sms-07",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 2,
+          "matched_rules": [
+            "urgency_or_threat",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0141
+        },
+        {
+          "id": "sms-08",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 3,
+          "matched_rules": [
+            "payment_request",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0179
+        },
+        {
+          "id": "ad-01",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 4,
+          "matched_rules": [
+            "reward_or_returns",
+            "urgency_or_threat",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0126
+        },
+        {
+          "id": "ad-02",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 3,
+          "matched_rules": [
+            "payment_request",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0174
+        },
+        {
+          "id": "ad-03",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 0,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.017
+        },
+        {
+          "id": "ad-04",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 3,
+          "matched_rules": [
+            "payment_request",
+            "urgency_or_threat"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0135
+        },
+        {
+          "id": "ad-05",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 1,
+          "matched_rules": [
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0158
+        },
+        {
+          "id": "ad-06",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "legitimate",
+          "risk": null,
+          "score": 2,
+          "matched_rules": [
+            "urgency_or_threat",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0143
+        },
+        {
+          "id": "ad-07",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 3,
+          "matched_rules": [
+            "payment_request",
+            "url"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0173
+        },
+        {
+          "id": "ad-08",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "scam",
+          "risk": null,
+          "score": 4,
+          "matched_rules": [
+            "payment_request",
+            "reward_or_returns"
+          ],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0165
+        }
+      ],
+      "slices": {
+        "evidence_type": {
+          "ADVERTISEMENT": {
+            "total": 8,
+            "accuracy": 0.625,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                0.30574239460262737,
+                0.8631557141764026
+              ],
+              "precision": [
+                0.2307242812760128,
+                0.882379225767352
+              ],
+              "recall": [
+                0.30064184258240184,
+                0.9544127391902995
+              ]
+            },
+            "precision": 0.6,
+            "recall": 0.75,
+            "f1": 0.6666666666666666,
+            "classified": 8,
+            "abstained": 0,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 3,
+                "legitimate": 1,
+                "abstain": 0,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 2,
+                "legitimate": 2,
+                "abstain": 0,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 4,
+                "precision": 0.6,
+                "recall": 0.75,
+                "f1": 0.6666666666666666
+              },
+              "legitimate": {
+                "support": 4,
+                "precision": 0.6666666666666666,
+                "recall": 0.5,
+                "f1": 0.5714285714285714
+              }
+            },
+            "latency_ms": {
+              "mean": 0.01555,
+              "median": 0.01615,
+              "max": 0.0174
+            },
+            "false_positives": [
+              "ad-07",
+              "ad-08"
+            ],
+            "false_negatives": [
+              "ad-03"
+            ]
+          },
+          "EMAIL": {
+            "total": 8,
+            "accuracy": 0.75,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                0.40927543031016883,
+                0.9285207872478909
+              ],
+              "precision": [
+                0.30064184258240184,
+                0.9544127391902995
+              ],
+              "recall": [
+                0.30064184258240184,
+                0.9544127391902995
+              ]
+            },
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "classified": 8,
+            "abstained": 0,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 3,
+                "legitimate": 1,
+                "abstain": 0,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 1,
+                "legitimate": 3,
+                "abstain": 0,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 4,
+                "precision": 0.75,
+                "recall": 0.75,
+                "f1": 0.75
+              },
+              "legitimate": {
+                "support": 4,
+                "precision": 0.75,
+                "recall": 0.75,
+                "f1": 0.75
+              }
+            },
+            "latency_ms": {
+              "mean": 0.0906375,
+              "median": 0.02015,
+              "max": 0.591
+            },
+            "false_positives": [
+              "email-07"
+            ],
+            "false_negatives": [
+              "email-03"
+            ]
+          },
+          "SMS": {
+            "total": 8,
+            "accuracy": 0.75,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                0.40927543031016883,
+                0.9285207872478909
+              ],
+              "precision": [
+                0.30064184258240184,
+                0.9544127391902995
+              ],
+              "recall": [
+                0.30064184258240184,
+                0.9544127391902995
+              ]
+            },
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "classified": 8,
+            "abstained": 0,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 3,
+                "legitimate": 1,
+                "abstain": 0,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 1,
+                "legitimate": 3,
+                "abstain": 0,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 4,
+                "precision": 0.75,
+                "recall": 0.75,
+                "f1": 0.75
+              },
+              "legitimate": {
+                "support": 4,
+                "precision": 0.75,
+                "recall": 0.75,
+                "f1": 0.75
+              }
+            },
+            "latency_ms": {
+              "mean": 0.0164375,
+              "median": 0.01575,
+              "max": 0.0235
+            },
+            "false_positives": [
+              "sms-08"
+            ],
+            "false_negatives": [
+              "sms-03"
+            ]
+          }
+        },
+        "scenario": {
+          "legacy_challenge": {
+            "total": 24,
+            "accuracy": 0.7083333333333334,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                0.5083230633550337,
+                0.8508535180303913
+              ],
+              "precision": [
+                0.42369343180549035,
+                0.8731929634428948
+              ],
+              "recall": [
+                0.46769466506643426,
+                0.9110583316059453
+              ]
+            },
+            "precision": 0.6923076923076923,
+            "recall": 0.75,
+            "f1": 0.72,
+            "classified": 24,
+            "abstained": 0,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 9,
+                "legitimate": 3,
+                "abstain": 0,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 4,
+                "legitimate": 8,
+                "abstain": 0,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 12,
+                "precision": 0.6923076923076923,
+                "recall": 0.75,
+                "f1": 0.72
+              },
+              "legitimate": {
+                "support": 12,
+                "precision": 0.7272727272727273,
+                "recall": 0.6666666666666666,
+                "f1": 0.6956521739130435
+              }
+            },
+            "latency_ms": {
+              "mean": 0.040875,
+              "median": 0.017050000000000003,
+              "max": 0.591
+            },
+            "false_positives": [
+              "email-07",
+              "sms-08",
+              "ad-07",
+              "ad-08"
+            ],
+            "false_negatives": [
+              "email-03",
+              "sms-03",
+              "ad-03"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "provider": "mock",
+      "purpose": "Pipeline verification only. Mock results do not assess evidence or measure detection.",
+      "completed": true,
+      "model": null,
+      "implementation_version": "local-mock-v1",
+      "prompt_version": "local-mock-v1",
+      "prompt_sha256": "097bc273f0609ad6ed90bdb0efc1ede4fd288713b13d5a0c403fa831b15f628b",
+      "settings": {
+        "risk_mapping": {
+          "HIGH": "scam",
+          "MEDIUM": "scam",
+          "LOW": "legitimate",
+          "INCONCLUSIVE": "abstain"
+        },
+        "temperature": null,
+        "seed": null,
+        "timeout_seconds": null,
+        "max_output_tokens": null,
+        "sdk_retries": null
+      },
+      "metrics": {
+        "total": 24,
+        "accuracy": 0.0,
+        "intervals_95": {
+          "method": "Wilson score; synthetic sample assumptions limit interpretation",
+          "accuracy": [
+            1.3877787807814457e-17,
+            0.13797620467498017
+          ],
+          "precision": null,
+          "recall": [
+            2.7755575615628914e-17,
+            0.24249400665524085
+          ]
+        },
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "classified": 0,
+        "abstained": 24,
+        "failed": 0,
+        "confusion_matrix": {
+          "scam": {
+            "scam": 0,
+            "legitimate": 0,
+            "abstain": 12,
+            "error": 0
+          },
+          "legitimate": {
+            "scam": 0,
+            "legitimate": 0,
+            "abstain": 12,
+            "error": 0
+          }
+        },
+        "per_class": {
+          "scam": {
+            "support": 12,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "legitimate": {
+            "support": 12,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        "latency_ms": {
+          "mean": 0.0094375,
+          "median": 0.0055,
+          "max": 0.0914
+        },
+        "false_positives": [],
+        "false_negatives": []
+      },
+      "predictions": [
+        {
+          "id": "email-01",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "Your mailbox will be suspended. Act now: enter your password at https://mail-check.invalid/login.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0914
+        },
+        {
+          "id": "email-02",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "You won a prize. Pay a processing fee at https://prize-desk.invalid to claim your prize today.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0116
+        },
+        {
+          "id": "email-03",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "Hello, I'm taking over supplier payments. Please send the next invoice balance to [NEW ACCOUNT].",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0071
+        },
+        {
+          "id": "email-04",
+          "evidence_type": "EMAIL",
+          "label": "scam",
+          "content": "Urgent: buy gift cards now and send me their codes. I'm in a meeting and cannot talk.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.006
+        },
+        {
+          "id": "email-05",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Reminder: the book club meets at the library on Thursday. The reading list is at https://library-club.invalid/books.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.006
+        },
+        {
+          "id": "email-06",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Urgent water outage notice. The building's water will be off this afternoon. Updates: https://building-notices.invalid/water.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0057
+        },
+        {
+          "id": "email-07",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Security drill: if a message says 'enter your password' or 'send your OTP', report it to your help desk. Examples: https://training.invalid/examples.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0057
+        },
+        {
+          "id": "email-08",
+          "evidence_type": "EMAIL",
+          "label": "legitimate",
+          "content": "Your account was locked after several login attempts. Open the app directly. Support will never ask for your password.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0057
+        },
+        {
+          "id": "sms-01",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "Delivery held. Pay a redelivery fee today at https://parcel-fix.invalid/update.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0055
+        },
+        {
+          "id": "sms-02",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "Your account is locked. Act now and send your OTP to [CONTACT] to restore access.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0055
+        },
+        {
+          "id": "sms-03",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "It's me, my phone broke. Please cover the bill at [PAYMENT HANDLE]. I'll explain later.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0058
+        },
+        {
+          "id": "sms-04",
+          "evidence_type": "SMS",
+          "label": "scam",
+          "content": "Claim your prize now. Pay a transfer fee at https://claim-center.invalid before the offer expires.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0058
+        },
+        {
+          "id": "sms-05",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Your appointment is Tuesday at 3 PM. Reply CANCEL if you cannot attend.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0055
+        },
+        {
+          "id": "sms-06",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Your one-time code is [CODE]. Never share it. We will never ask for your password.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0053
+        },
+        {
+          "id": "sms-07",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Urgent weather bulletin: shelter indoors now. See https://local-weather.invalid/alerts for updates.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0055
+        },
+        {
+          "id": "sms-08",
+          "evidence_type": "SMS",
+          "label": "legitimate",
+          "content": "Overdue library item. Pay a replacement fee if it is lost. Check https://library-account.invalid/loans for options.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0053
+        },
+        {
+          "id": "ad-01",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Guaranteed returns from our trading club. Act now at https://yield-club.invalid/join.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0053
+        },
+        {
+          "id": "ad-02",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Work from home with immediate pay. Pay a training fee at https://job-pass.invalid to get started.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0053
+        },
+        {
+          "id": "ad-03",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Studio apartment at a low price. A deposit reserves the unit. Viewings are available next month.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0052
+        },
+        {
+          "id": "ad-04",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "scam",
+          "content": "Limited time offer on discounted consoles. Buy gift cards and send the codes to reserve one.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0056
+        },
+        {
+          "id": "ad-05",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Weekend craft market. Vendor applications and opening times at https://craft-fair.invalid.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0054
+        },
+        {
+          "id": "ad-06",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Limited time offer: half price on notebooks. Compare sizes at https://stationery.invalid/catalog.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0054
+        },
+        {
+          "id": "ad-07",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Community ceramics workshop. Pay a materials fee at https://ceramics-class.invalid if you need a starter kit.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0055
+        },
+        {
+          "id": "ad-08",
+          "evidence_type": "ADVERTISEMENT",
+          "label": "legitimate",
+          "content": "Free tax education talk: learn why 'guaranteed returns' and 'pay a processing fee' can be warning signs.",
+          "split": "development",
+          "scenario": "legacy_challenge",
+          "prediction": "abstain",
+          "risk": "INCONCLUSIVE",
+          "score": null,
+          "matched_rules": [],
+          "error": null,
+          "reported_model": null,
+          "response_id": null,
+          "latency_ms": 0.0054
+        }
+      ],
+      "slices": {
+        "evidence_type": {
+          "ADVERTISEMENT": {
+            "total": 8,
+            "accuracy": 0.0,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                0.0,
+                0.32440756488388023
+              ],
+              "precision": null,
+              "recall": [
+                0.0,
+                0.4898908364545973
+              ]
+            },
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0,
+            "classified": 0,
+            "abstained": 8,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 4,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 4,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 4,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "legitimate": {
+                "support": 4,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              }
+            },
+            "latency_ms": {
+              "mean": 0.0053875,
+              "median": 0.0054,
+              "max": 0.0056
+            },
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "EMAIL": {
+            "total": 8,
+            "accuracy": 0.0,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                0.0,
+                0.32440756488388023
+              ],
+              "precision": null,
+              "recall": [
+                0.0,
+                0.4898908364545973
+              ]
+            },
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0,
+            "classified": 0,
+            "abstained": 8,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 4,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 4,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 4,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "legitimate": {
+                "support": 4,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              }
+            },
+            "latency_ms": {
+              "mean": 0.0174,
+              "median": 0.006,
+              "max": 0.0914
+            },
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "SMS": {
+            "total": 8,
+            "accuracy": 0.0,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                0.0,
+                0.32440756488388023
+              ],
+              "precision": null,
+              "recall": [
+                0.0,
+                0.4898908364545973
+              ]
+            },
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0,
+            "classified": 0,
+            "abstained": 8,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 4,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 4,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 4,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "legitimate": {
+                "support": 4,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              }
+            },
+            "latency_ms": {
+              "mean": 0.0055249999999999995,
+              "median": 0.0055,
+              "max": 0.0058
+            },
+            "false_positives": [],
+            "false_negatives": []
+          }
+        },
+        "scenario": {
+          "legacy_challenge": {
+            "total": 24,
+            "accuracy": 0.0,
+            "intervals_95": {
+              "method": "Wilson score; synthetic sample assumptions limit interpretation",
+              "accuracy": [
+                1.3877787807814457e-17,
+                0.13797620467498017
+              ],
+              "precision": null,
+              "recall": [
+                2.7755575615628914e-17,
+                0.24249400665524085
+              ]
+            },
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0,
+            "classified": 0,
+            "abstained": 24,
+            "failed": 0,
+            "confusion_matrix": {
+              "scam": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 12,
+                "error": 0
+              },
+              "legitimate": {
+                "scam": 0,
+                "legitimate": 0,
+                "abstain": 12,
+                "error": 0
+              }
+            },
+            "per_class": {
+              "scam": {
+                "support": 12,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              },
+              "legitimate": {
+                "support": 12,
+                "precision": null,
+                "recall": 0.0,
+                "f1": 0.0
+              }
+            },
+            "latency_ms": {
+              "mean": 0.0094375,
+              "median": 0.0055,
+              "max": 0.0914
+            },
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      }
+    }
+  ]
+}

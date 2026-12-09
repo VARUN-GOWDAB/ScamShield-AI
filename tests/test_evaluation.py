@@ -48,14 +48,17 @@ def test_offline_reproduction_and_exports(tmp_path, monkeypatch):
         assert not report["live_openai_authorized"]
         rules, mock = report["runs"]
         assert rules["metrics"]["false_positives"] and rules["metrics"]["false_negatives"]
-        assert mock["metrics"]["abstained"] == 24
+        assert mock["metrics"]["abstained"] == 48
         assert mock["metrics"]["precision"] is None
         assert "Pipeline verification only" in (directory / "report.md").read_text(encoding="utf-8")
         with (directory / "predictions.csv").open(encoding="utf-8", newline="") as file:
-            assert len(list(csv.DictReader(file))) == 48
+            assert len(list(csv.DictReader(file))) == 96
         del report["run_timestamp"]
         for run in report["runs"]:
             del run["metrics"]["latency_ms"]
+            for groups in run["slices"].values():
+                for scores in groups.values():
+                    del scores["latency_ms"]
             for row in run["predictions"]:
                 del row["latency_ms"]
         results.append(report)
@@ -77,3 +80,36 @@ def test_failed_live_prediction_is_explicit_but_has_no_performance(monkeypatch):
     assert run["predictions"][0]["prediction"] == "error"
     assert run["predictions"][0]["error"] == "AnalysisProviderError"
     assert "sensitive details" not in str(run)
+
+
+def test_wilson_intervals_and_empty_denominators():
+    from evaluation.metrics import wilson
+    assert wilson(0, 0) is None
+    assert wilson(5, 10) == pytest.approx([0.236593, 0.763407], abs=1e-6)
+    assert wilson(0, 10)[0] == pytest.approx(0)
+    assert wilson(10, 10)[1] == pytest.approx(1)
+
+
+def test_dataset_splits_and_duplicate_rejection(tmp_path):
+    from evaluation.__main__ import load_dataset
+    dataset, _ = load_dataset(DATASET)
+    development = [row for row in dataset["samples"] if row["split"] == "development"]
+    test = [row for row in dataset["samples"] if row["split"] == "test"]
+    assert len(development) == 24 and len(test) == 48
+    assert {row["content"] for row in development}.isdisjoint(row["content"] for row in test)
+    for evidence_type in ("EMAIL", "SMS", "ADVERTISEMENT"):
+        for label in ("scam", "legitimate"):
+            assert sum(row["evidence_type"] == evidence_type and row["label"] == label for row in test) == 8
+    dataset["samples"].append(dataset["samples"][0])
+    path = tmp_path / "duplicate.json"
+    path.write_text(json.dumps(dataset))
+    with pytest.raises(ValueError, match="duplicate"):
+        load_dataset(path)
+
+
+def test_development_selection_and_legacy_dataset(tmp_path):
+    for dataset, extra in ((DATASET, []), (DATASET.with_name("dataset-v1.json"), ["--dataset", str(DATASET.with_name("dataset-v1.json"))])):
+        assert main(["--output-dir", str(tmp_path), "--split", "development", *extra]) == 0
+        report = json.loads((tmp_path / "results.json").read_text())
+        assert report["sample_count"] == 24
+        assert report["split"] == "development"
