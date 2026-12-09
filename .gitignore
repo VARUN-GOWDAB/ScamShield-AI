@@ -23,3 +23,6 @@ reports/*
 
 # Editor files
 .vscode/
+
+# Local provider credential notes
+/openrout.txt
