@@ -1,6 +1,7 @@
 """Binary metrics with separate abstention and failure columns."""
 
 from statistics import mean, median
+from math import sqrt
 
 LABELS = ("scam", "legitimate")
 OUTCOMES = (*LABELS, "abstain", "error")
@@ -31,6 +32,12 @@ def summarize(rows: list[dict]) -> dict:
     return {
         "total": total,
         "accuracy": ratio(sum(matrix[label][label] for label in LABELS), total),
+        "intervals_95": {
+            "method": "Wilson score; synthetic sample assumptions limit interpretation",
+            "accuracy": wilson(sum(matrix[label][label] for label in LABELS), total),
+            "precision": wilson(matrix["scam"]["scam"], sum(counts["scam"] for counts in matrix.values())),
+            "recall": wilson(matrix["scam"]["scam"], sum(matrix["scam"].values())),
+        },
         **{name: by_class["scam"][name] for name in ("precision", "recall", "f1")},
         "classified": sum(counts[label] for counts in matrix.values() for label in LABELS),
         "abstained": sum(counts["abstain"] for counts in matrix.values()),
@@ -47,3 +54,15 @@ def summarize(rows: list[dict]) -> dict:
         "false_negatives": [row["id"] for row in rows
                             if row["label"] == "scam" and row["prediction"] == "legitimate"],
     }
+
+
+def wilson(successes: int, total: int) -> list[float] | None:
+    """Two-sided 95% Wilson score interval for a binomial proportion."""
+    if not total:
+        return None
+    z = 1.959963984540054
+    proportion = successes / total
+    denominator = 1 + z * z / total
+    center = (proportion + z * z / (2 * total)) / denominator
+    radius = z * sqrt(proportion * (1 - proportion) / total + z * z / (4 * total * total)) / denominator
+    return [max(0.0, center - radius), min(1.0, center + radius)]

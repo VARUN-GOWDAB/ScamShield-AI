@@ -303,3 +303,11 @@ The bundled report fonts are DejaVu Sans and DejaVu Sans Mono. Their license is 
 ## Operational notes
 
 This is a single-operator workstation. SQLite is the system of record. Run one API process against a given database file. The application provides neither user accounts nor API evidence deletion and is not a certified forensic platform.
+
+## OpenRouter provider
+
+Set `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL` in the private `.env`, then restart the backend. Choose a model and endpoint supporting structured outputs. The adapter uses the OpenAI SDK against `https://openrouter.ai/api/v1` with the Responses API, strict JSON Schema, required-parameter routing, a 30-second timeout, and zero SDK retries. Outputs and verbatim evidence quotes are validated locally. Model and response identifiers are recorded in analysis provenance.
+
+The workstation requires acknowledgment before evidence is sent to OpenRouter, which routes it to a downstream provider. `store=False` is requested; operator review of both services' retention policies is still required. Readiness checks configuration locally and do not verify live connectivity.
+
+For a separately authorized fictional test run, use `python -m evaluation --split test --live-openrouter --output-dir evaluation-results/openrouter-test`. This sends the selected corpus and can incur charges. Offline runs remain the default. Incomplete live runs withhold aggregate metrics.

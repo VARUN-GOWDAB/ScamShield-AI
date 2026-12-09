@@ -216,15 +216,15 @@ def sidebar() -> tuple[bool, str | None]:
         if readiness.get("report_storage") == "unavailable":
             st.sidebar.caption("Restore a writable report directory.")
         if readiness.get("provider_configuration") == "invalid":
-            st.sidebar.caption("Check AI_PROVIDER and, for OpenAI, the key and model. Restart the API.")
+            st.sidebar.caption("Check AI_PROVIDER and the selected provider key and model. Restart the API.")
         if "deployment" in readiness.get("issues", {}):
             st.sidebar.caption("Check the server-side deployment settings and restart the API.")
         return False, provider
     if provider == "mock":
         st.sidebar.success("Backend ready in mock mode. No content assessment is performed.")
         return True, provider
-    if provider == "openai":
-        st.sidebar.success("Backend ready. OpenAI is configured and live connectivity is unverified.")
+    if provider in {"openai", "openrouter"}:
+        st.sidebar.success(f"Backend ready. {provider_name(provider)} is configured and live connectivity is unverified.")
         return True, provider
     st.sidebar.error("Unexpected API provider status. Check the API URL and server version.")
     return False, None
@@ -245,11 +245,16 @@ def banner() -> None:
     )
 
 
-def disclose_external_ai() -> None:
+def provider_name(provider: str) -> str:
+    return {"openai": "OpenAI", "openrouter": "OpenRouter"}.get(provider, provider)
+
+
+def disclose_external_ai(provider: str) -> None:
     st.warning(
-        "OpenAI analysis sends the full evidence text and evidence type to OpenAI. "
+        f"Analysis sends the full evidence text and evidence type to {provider_name(provider)}. "
+        "OpenRouter routes requests to a downstream model provider. "
         "Use fictional evidence or content you are authorized to share. "
-        "Selecting the OpenAI action acknowledges this transfer."
+        "Selecting the external analysis action acknowledges this transfer."
     )
 
 
@@ -275,10 +280,10 @@ def render_new_investigation(backend_ready: bool, provider: str | None) -> None:
         placeholder="Paste the email, SMS, or advertisement exactly as received.",
     )
     st.caption(f"{len(content):,} / {CONTENT_LIMIT:,} characters")
-    external = provider == "openai"
+    external = provider in {"openai", "openrouter"}
     if external:
-        disclose_external_ai()
-    label = "Acknowledge and send to OpenAI" if external else "Preserve and analyze"
+        disclose_external_ai(provider)
+    label = f"Acknowledge and send to {provider_name(provider)}" if external else "Preserve and analyze"
     if st.button(label, type="primary", disabled=not backend_ready) and backend_ready:
         stripped = content.strip()
         if not stripped:
@@ -504,10 +509,10 @@ def render_case(case_id: str, provider: str | None) -> None:
             key=f"replace-{case_id}",
             help="Keeps the original evidence. The previous advisory summary is recorded as an event.",
         )
-        external = provider == "openai"
+        external = provider in {"openai", "openrouter"}
         if external:
-            disclose_external_ai()
-        label = "Acknowledge and resend to OpenAI" if external else "Run analysis again"
+            disclose_external_ai(provider)
+        label = f"Acknowledge and resend to {provider_name(provider)}" if external else "Run analysis again"
         retry_key = f"retry-openai-{case_id}" if external else f"retry-{case_id}"
         if st.button(label, key=retry_key):
             try:
@@ -622,7 +627,7 @@ def render_about() -> None:
         - Compare the stored text with that digest later.
         - Keep a history of collection, analysis, verification, and report events.
         - Generate a downloadable PDF advisory report.
-        - Use the mock provider offline, or the OpenAI Responses API when you configure it.
+        - Use mock offline, or configure OpenAI or OpenRouter for external analysis.
 
         **The application does not**
         - Prove that content is fraudulent.
@@ -638,8 +643,9 @@ def render_about() -> None:
         collected it.
 
         Set `AI_PROVIDER=mock` for labeled placeholder results. Set
-        `AI_PROVIDER=openai` with your own `OPENAI_API_KEY` and `OPENAI_MODEL`
-        when you want a live advisory reading. Each OpenAI action requires
+        `AI_PROVIDER=openrouter` with `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`,
+        or `AI_PROVIDER=openai` with `OPENAI_API_KEY` and `OPENAI_MODEL`
+        when you want a live advisory reading. Each external analysis action requires
         acknowledgment before sending the evidence. Configure the API key on
         the backend and Streamlit server. Use a trusted workstation or an
         independently authenticated HTTPS proxy for access.

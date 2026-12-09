@@ -24,7 +24,7 @@ def check_readiness() -> ReadyResponse:
     evidence_ok = directory_is_writable(Path(config.DATABASE_PATH).parent)
     reports_ok = directory_is_writable(Path(config.REPORTS_DIR))
     provider = config.AI_PROVIDER.strip().lower()
-    provider_issue = config.provider_configuration_issue(provider, config.OPENAI_MODEL)
+    provider_issue = config.provider_configuration_issue(provider, config.provider_model(provider))
     issues = {}
     if database == "schema_incomplete":
         issues["database"] = "Restart the API to apply migrations using the intended database."
@@ -47,7 +47,7 @@ def check_readiness() -> ReadyResponse:
         database=database,
         evidence_storage="ok" if evidence_ok else "unavailable",
         report_storage="ok" if reports_ok else "unavailable",
-        provider=provider if provider in {"mock", "openai"} else "unconfigured",
+        provider=provider if provider in {"mock", "openai", "openrouter"} else "unconfigured",
         provider_configuration="invalid" if provider_issue else "ok",
         external_provider="not_required" if provider == "mock" else "not_checked",
         issues=issues,

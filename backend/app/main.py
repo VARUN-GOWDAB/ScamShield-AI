@@ -54,13 +54,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     except OSError:
         logger.warning("Report directory initialization failed. Check REPORTS_DIR and permissions.")
     provider = config.AI_PROVIDER.strip().lower()
-    issue = config.provider_configuration_issue(provider, config.OPENAI_MODEL)
+    issue = config.provider_configuration_issue(provider, config.provider_model(provider))
     if issue:
         logger.warning("AI provider configuration is incomplete. %s", issue)
     logger.info(
         "ScamShield AI %s started provider=%s",
         config.APP_VERSION,
-        provider if provider in {"mock", "openai"} else "unconfigured",
+        provider if provider in {"mock", "openai", "openrouter"} else "unconfigured",
     )
     yield
 

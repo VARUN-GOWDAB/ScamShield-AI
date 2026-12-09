@@ -6,12 +6,14 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
 APP_VERSION = "1.0.0"
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "")
+
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "")
 AI_PROVIDER = os.getenv("AI_PROVIDER", "mock")
 
@@ -63,10 +65,20 @@ def provider_configuration_issue(provider: str, model: str | None) -> str | None
     """Validate local provider settings without contacting a provider."""
     if provider == "mock":
         return None
+    if provider == "openrouter":
+        if not OPENROUTER_API_KEY.strip() or any(char.isspace() for char in OPENROUTER_API_KEY):
+            return "Set a nonempty OPENROUTER_API_KEY without whitespace and restart the API."
+        if not model or any(char.isspace() for char in model):
+            return "Set OPENROUTER_MODEL to a model identifier and restart the API."
+        return None
     if provider != "openai":
-        return "Set AI_PROVIDER to mock or openai and restart the API."
+        return "Set AI_PROVIDER to mock, openai, or openrouter and restart the API."
     if not OPENAI_API_KEY.strip() or any(char.isspace() for char in OPENAI_API_KEY):
         return "Set a nonempty OPENAI_API_KEY without whitespace and restart the API."
     if not model or any(char.isspace() for char in model):
         return "Set a nonempty OPENAI_MODEL identifier without whitespace and restart the API."
     return None
+
+
+def provider_model(provider: str) -> str:
+    return OPENROUTER_MODEL if provider == "openrouter" else OPENAI_MODEL
