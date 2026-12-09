@@ -2,7 +2,7 @@
 
 ScamShield AI is a local investigation workstation. One API process stores the evidence. The Streamlit app talks only to that API. Results are advisory: they do not prove fraud, and they do not decide whether text was written by AI.
 
-Use mock mode until you choose to add your own OpenAI key.
+Use mock mode offline, or configure OpenRouter for live advisory analysis.
 
 ## What you need
 
@@ -51,14 +51,14 @@ Mock mode stores the text and returns a labeled inconclusive result. It does not
 Edit `.env`:
 
 ```text
-AI_PROVIDER=openai
-OPENAI_API_KEY=your-own-key
-OPENAI_MODEL=a-model-your-account-can-use
+AI_PROVIDER=openrouter
+OPENROUTER_API_KEY=your-own-key
+OPENROUTER_MODEL=a-model-your-account-can-use
 ```
 
-Restart the API after changing `.env`. The model key stays on the backend. The workstation does not send it to the browser. Pick a model that supports the OpenAI Responses API with structured output. This project does not choose one for you.
+Restart the API after changing `.env`. The model key stays on the backend. The workstation does not send it to the browser. Pick an OpenRouter model and endpoint supporting structured output through the Responses API. This project does not choose one for you.
 
-OpenAI receives the full evidence text and its type. Use fictional or authorized evidence. The workstation displays this disclosure before each send or resend action. API clients must explicitly include `"acknowledge_external_ai": true` in each OpenAI analysis, retry, or replacement request.
+OpenRouter and its downstream model provider receive the full evidence text and its type. Use fictional or authorized evidence. The workstation displays this disclosure before each send or resend action. API clients must explicitly include `"acknowledge_external_ai": true` in each external analysis, retry, or replacement request.
 
 ## Protect the API
 
@@ -102,7 +102,7 @@ From the project root, with the virtual environment active:
 python -m pytest
 ```
 
-The tests use temporary databases. They do not call OpenAI.
+The tests use temporary databases and mocked provider calls.
 
 ## Run with Docker
 
@@ -145,3 +145,7 @@ docker compose down
 - A `RUNNING` attempt has no recorded completion and may still be executing or may have been interrupted. Restart leaves it intact. You can retry an unfinished case or explicitly replace a completed result.
 - A report download returning `409` with a report-integrity message means the stored PDF no longer matches its recorded SHA-256 digest, or the digest metadata is unavailable. The workstation blocks the download and records the outcome in the event history. It does not repair or replace the report.
 - Evidence text and its SHA-256 live in the same SQLite file. The hash shows whether the stored text changed. It is not a certified chain of custody.
+
+## Presentation walkthrough
+
+See `docs/DEMO_WALKTHROUGH.md` for the rehearsed mock flow, isolated demo storage, live-mode switch, benchmark summary, and presentation limitations.
